@@ -9,6 +9,7 @@ import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
 import { OVERVIEW_WIDGET_CONTENT } from '@/components/dashboard/overviewWidgetContent'
 import { OverviewContext, type OverviewData } from '@/components/dashboard/overviewContext'
 import { useLayoutEditor } from '@/components/dashboard/useLayoutEditor'
+import { OverviewWidgetPreview } from '@/components/dashboard/WidgetPreview'
 import { selectedDayLabel, useOverviewCalendar } from '@/components/dashboard/useOverviewCalendar'
 import { Logo } from '@/components/Logo'
 import { PageHeader } from '@/components/PageHeader'
@@ -16,6 +17,7 @@ import { ServerOfflineState } from '@/components/ServerOfflineState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { YearSwitcher } from '@/components/YearSwitcher'
+import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 import { getAppSettings, listModules, listYears, updateAppSettings } from '@/lib/api'
 import { OVERVIEW_BOARD, WIDGETS, type LayoutItem, type WidgetId } from '@/lib/dashboardLayout'
 import { useAsync } from '@/lib/useAsync'
@@ -99,6 +101,13 @@ export function Overview() {
             editor={editor}
             menuLabel="Add to your overview"
             disabled={appSettings.data === null}
+            renderPreview={(type) => (
+              <OverviewWidgetPreview
+                type={type}
+                accent={modules.data?.[0]?.color ?? MODULE_COLOR_SWATCHES[0]}
+                settings={appSettings.data}
+              />
+            )}
           >
             <Button variant="ghost" size="sm" onClick={() => openSettings('appearance')}>
               <Settings /> Settings

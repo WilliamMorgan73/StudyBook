@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  fitScale,
+  widgetPixelSize,
   addableWidgets,
   addWidget,
   canAddWidget,
@@ -647,5 +649,19 @@ describe('nudgeTile', () => {
     expect(nudgeTile(layout, 'a', -1)).toBeNull()
     expect(nudgeTile(layout, 'b', 1)).toBeNull()
     expect(nudgeTile([layout[0], { i: 'b', x: 4, y: 2, w: 4, h: 4 }], 'a', 1)).toBeNull()
+  })
+})
+
+describe('widget previews', () => {
+  it('sizes a widget as it would sit on a 1200px board', () => {
+    // 12 columns: the board less its 13 gaps.
+    expect(widgetPixelSize(12, 1)).toEqual({ width: 1200 - 2 * 16, height: 40 })
+    expect(widgetPixelSize(6, 3)).toEqual({ width: 576, height: 3 * 40 + 2 * 16 })
+  })
+
+  it('scales down to fit the pane on its tighter side, never up', () => {
+    expect(fitScale({ width: 700, height: 200 }, { width: 350, height: 200 })).toBe(0.5)
+    expect(fitScale({ width: 300, height: 400 }, { width: 350, height: 200 })).toBe(0.5)
+    expect(fitScale({ width: 100, height: 100 }, { width: 350, height: 200 })).toBe(1)
   })
 })
