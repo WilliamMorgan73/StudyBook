@@ -58,6 +58,7 @@ export function FlashcardBrowser({
   color,
   initialTopic = 'all',
   startWithNewCard = false,
+  paused = false,
   onChanged,
 }: {
   open: boolean
@@ -68,6 +69,8 @@ export function FlashcardBrowser({
   initialTopic?: TopicFilter
   /** Opens on an empty new card instead of the first card. */
   startWithNewCard?: boolean
+  /** The module's flashcards are paused (#146): said beside the due count. */
+  paused?: boolean
   /** Runs when the dialog closes after any card was created, edited or deleted. */
   onChanged?: () => void
 }) {
@@ -98,6 +101,7 @@ export function FlashcardBrowser({
             color={color}
             initialTopic={initialTopic}
             startWithNewCard={startWithNewCard}
+            paused={paused}
             onChange={() => (changedRef.current = true)}
           />
         )}
@@ -112,6 +116,7 @@ function Browser({
   color,
   initialTopic,
   startWithNewCard,
+  paused,
   onChange,
 }: {
   moduleId: number
@@ -119,6 +124,7 @@ function Browser({
   color: string
   initialTopic: TopicFilter
   startWithNewCard: boolean
+  paused: boolean
   onChange: () => void
 }) {
   const cards = useAsync(() => listFlashcards({ moduleId }), [moduleId])
@@ -277,7 +283,7 @@ function Browser({
 
         {cards.data && (
           <p className="border-t px-3 py-2 text-xs text-muted-foreground tabular-nums">
-            {visible.length} card{visible.length === 1 ? '' : 's'}, {dueCount} due
+            {visible.length} card{visible.length === 1 ? '' : 's'}, {dueCount} due{paused ? ' · paused' : ''}
           </p>
         )}
       </section>

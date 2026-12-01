@@ -55,6 +55,8 @@ class ModuleUpdate(BaseModel):
     completed_at: datetime | None = None
     # Moves the module to another year; null is ignored (every module has a year).
     year_id: int | None = None
+    # Pauses or resumes its flashcards; null is ignored.
+    flashcards_paused: bool | None = None
 
 
 class ModuleRead(ModuleBase):
@@ -63,6 +65,7 @@ class ModuleRead(ModuleBase):
     id: int
     completed_at: datetime | None = None
     year_id: int | None = None
+    flashcards_paused: bool = False
 
 
 class AssignmentProgress(BaseModel):

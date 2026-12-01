@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import JSON, ForeignKey, String, Text, func
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -28,6 +29,10 @@ class Module(Base):
     # because SQLite can't add a NOT NULL foreign key column without rebuilding `modules`, and a rebuild
     # with foreign keys on would cascade-delete everything that belongs to a module.
     year_id: Mapped[int | None] = mapped_column(ForeignKey("years.id"))
+
+    # Its cards stay out of the cross-module due lists and counts (#146), but can still be studied from the
+    # module itself. Scheduling isn't touched, so resuming makes anything overdue due straight away.
+    flashcards_paused: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
 
     year: Mapped["Year | None"] = relationship(back_populates="modules")  # noqa: F821
 

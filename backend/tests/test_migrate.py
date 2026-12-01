@@ -128,15 +128,23 @@ def test_upgrade_makes_attachment_paths_relative_to_the_upload_folder(data_dir):
 
 
 
+# Columns added to `modules` and `app_settings` after `e7a3c9d5b2f1`; extend when a later migration adds one.
+LATER_COLUMNS = {
+    ("modules", "year_id"),  # a1f4c7e9d3b5
+    ("app_settings", "current_year_id"),  # a1f4c7e9d3b5
+    ("modules", "flashcards_paused"),  # b7d2e4f6a8c1
+}
+
+
 def _create_schema_before_years(engine) -> MetaData:
-    """The schema at `e7a3c9d5b2f1`: today's tables minus `years`, `modules.year_id` and
-    `app_settings.current_year_id`, plus `app_settings.max_credits`."""
+    """The schema at `e7a3c9d5b2f1`: today's tables minus `years` and the columns added since
+    (`LATER_COLUMNS`), plus `app_settings.max_credits`."""
     old = MetaData()
     for table in Base.metadata.sorted_tables:
         if table.name == "years":
             continue
         if table.name in ("modules", "app_settings"):
-            columns = [c._copy() for c in table.columns if c.name not in ("year_id", "current_year_id")]
+            columns = [c._copy() for c in table.columns if (table.name, c.name) not in LATER_COLUMNS]
             if table.name == "app_settings":
                 columns.append(Column("max_credits", Integer))
             Table(table.name, old, *columns)

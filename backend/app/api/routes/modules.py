@@ -98,6 +98,8 @@ def update_module(module_id: int, payload: ModuleUpdate, db: Session = Depends(g
             del changes["year_id"]
         else:
             _check_year(db, changes["year_id"])
+    if changes.get("flashcards_paused", False) is None:  # not nullable: null means "leave it"
+        del changes["flashcards_paused"]
     for field, value in changes.items():
         setattr(module, field, value)
     db.commit()
