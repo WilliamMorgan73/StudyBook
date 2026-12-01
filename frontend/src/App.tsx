@@ -7,6 +7,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { Overview } from '@/pages/Overview'
 import { SetupPage } from '@/pages/SetupPage'
 import { SubmodulePage } from '@/pages/SubmodulePage'
+import { CommandPalette } from '@/components/CommandPalette'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Toaster } from '@/components/ui/sonner'
 import { getAppSettings } from '@/lib/api'
@@ -49,6 +50,8 @@ function App() {
         </motion.div>
         {/* Outside the keyed page, so a toast (e.g. a delete's Undo) outlives navigating away. */}
         <Toaster position="bottom-center" />
+        {/* Outside the keyed page too, so Ctrl+K works from any page and survives navigating. */}
+        <CommandPalette />
       </MotionConfig>
     </ErrorBoundary>
   )

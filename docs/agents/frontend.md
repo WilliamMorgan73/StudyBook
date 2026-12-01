@@ -115,6 +115,10 @@ Every delete of a module, topic, assignment, flashcard, lecture (series) or atta
 - hides number-input spinners app-wide;
 - styles a thin theme-aware scrollbar (it's the one users see while editing notes, since the editor doesn't scroll internally).
 
+## Command palette (#119)
+
+`components/CommandPalette.tsx`, mounted once in `App` outside the keyed routes. Ctrl+K (⌘K on a Mac; `lib/commandPalette.ts::isPaletteShortcut`, caught in the capture phase so the editor can't swallow it, and not Ctrl+Shift+K, the wikilink key) or the `PageHeader` search button (`openCommandPalette`, a window event) opens it; it's off on `/setup`. With no query it lists commands and open modules. Typing searches `GET /search` (debounced, aborting stale requests) and groups modules, topics, assignments and cards, with note-text matches shown as a snippet with the words marked (`snippetParts`). cmdk's own filtering is off (`shouldFilter={false}`). Commands: Go to Overview, New module (`AddModuleDialog` with `trigger={null}` and `defaultOpen`), Study due flashcards (`StudySession` over everything due), Open settings (the Overview's dialog: `requestSettings` when already there, else navigate to `/` with `{openSettings: true}` state, which Overview reads and then clears). A card opens its topic, or its module when it has none.
+
 ## Desktop shell (`frontend/src-tauri/`)
 
 `pnpm tauri dev` from `frontend/` wraps the Vite dev server (`localhost:5173`; start the backend by hand). `pnpm tauri build` makes the installable app: `beforeBuildCommand` runs `pnpm build`, then `backend/packaging/build.py` (PyInstaller onedir from `packaging/studybook-backend.spec` into `src-tauri/resources/backend/`, and `dist` copied to `resources/frontend/`, both gitignored and bundled as resources). `build.rs` creates empty placeholders so dev builds and `cargo check` work without them. Locally, `--bundles deb` (AppImage needs fuse2).

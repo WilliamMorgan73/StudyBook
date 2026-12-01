@@ -105,3 +105,7 @@ Packaging: `packaging/studybook-backend.spec` (PyInstaller onedir; entry `packag
 ## Alembic
 
 `alembic/env.py` imports `app.models` and reads the URL from `settings.database_url`, not `alembic.ini`, or uses the connection `ensure_schema` passes in `config.attributes`. Migrations run in batch mode (`render_as_batch`), since SQLite can't ALTER most columns; check every new one against a SQLite database. The revisions up to `711f992b2d9e` were written for Postgres and never run on SQLite (a new database is created from the models and stamped instead, and the CLI refuses a database with no `alembic_version`). They stay because backups record revision ids and `read_backup` checks them. Run the CLI from `backend/` with `uv run alembic ...` after the app has created the dev database.
+
+## Search (#119)
+
+`GET /search?q=&limit=` (`app/api/routes/search.py`): every word of `q` must appear (case-insensitive `LIKE`, with `%`/`_` escaped) in a module's name or code, a topic's title or note text, an assignment's title, notes or description, or a card's front or back. Title matches sort first. A body match comes with a `snippet` (markdown syntax stripped by `plain`, cut to whole words around the first match) and `highlights` offsets. There's no FTS index: one student's notes are small enough to scan, and a plain scan has nothing to keep in sync.

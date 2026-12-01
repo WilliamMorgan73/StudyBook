@@ -33,6 +33,8 @@ export function StudySession({
   color = 'var(--primary)',
   onFinished,
   trigger,
+  defaultOpen = false,
+  onOpenChange,
 }: {
   scope: StudyScope
   title: string
@@ -41,12 +43,16 @@ export function StudySession({
   onFinished?: () => void
   /** Renders whatever opens the session, in place of the default Study button. */
   trigger?: (open: () => void) => ReactNode
+  /** Opens straight away, e.g. from the command palette (with a trigger that renders nothing). */
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [reviewed, setReviewed] = useState(0)
 
   function handleOpenChange(next: boolean) {
     setOpen(next)
+    onOpenChange?.(next)
     if (next) {
       setReviewed(0)
     } else if (reviewed > 0) {

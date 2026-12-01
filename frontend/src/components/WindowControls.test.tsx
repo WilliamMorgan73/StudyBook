@@ -18,9 +18,10 @@ describe('window controls in a browser', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('leave a header without right-hand content unchanged', () => {
+  it('leave a header without right-hand content with only the search button', () => {
     const { container } = render(<PageHeader left={<span>Title</span>} />)
-    expect(container.querySelectorAll('header > div')).toHaveLength(1)
-    expect(container.querySelector('button')).toBeNull()
+    const buttons = container.querySelectorAll('button')
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].getAttribute('aria-label')).toBe('Search')
   })
 })
