@@ -175,8 +175,11 @@ It opens StudyBook in a native window instead of a browser tab, still connected 
 To build the installable app (backend bundled in, no Python or Node needed to run it):
 
 ```bash
+(cd ../backend && uv sync --group build)   # once: PyInstaller, which bundles the backend
 pnpm tauri build    # needs Rust, uv and pnpm; output in src-tauri/target/release/bundle/
 ```
+
+On a rolling-release distro (Arch, CachyOS…) the AppImage step can fail with `failed to run linuxdeploy`: its bundled `strip` doesn't understand newer system libraries (`unknown type [0x13] section .relr.dyn`). Build it without stripping: `NO_STRIP=true pnpm tauri build --bundles appimage`.
 
 Releases are built by GitHub Actions: pushing a `vX.Y.Z` tag that matches `version` in `frontend/src-tauri/tauri.conf.json` builds the Linux and Windows installers into a draft release (`.github/workflows/release.yml`). CI runs the tests and linters on every pull request.
 
