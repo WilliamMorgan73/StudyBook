@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.crud.spaced_repetition import preview_intervals, review_card
 from app.models.flashcard import Flashcard, FlashcardReview
+from app.models.module import Module
 from app.models.submodule import Submodule
 from app.schemas.flashcard import (
     FlashcardCreate,
@@ -41,8 +42,14 @@ def list_due(
     no_submodule: bool = False,
     db: Session = Depends(get_db),
 ) -> list[FlashcardDue]:
-    """Due cards, optionally within a Module, one Submodule, or (`no_submodule`) those on no topic."""
+    """Due cards, optionally within a Module, one Submodule, or (`no_submodule`) those on no topic.
+
+    Without a Module or Submodule (the Overview's lists), paused Modules' cards are left out (#146); asking for
+    one Module or Submodule still returns its cards, which is how a paused Module is studied anyway.
+    """
     stmt = select(Flashcard).where(Flashcard.due_at <= datetime.now(UTC).replace(tzinfo=None))
+    if module_id is None and submodule_id is None:
+        stmt = stmt.join(Module, Flashcard.module_id == Module.id).where(Module.flashcards_paused.is_(False))
     if module_id is not None:
         stmt = stmt.where(Flashcard.module_id == module_id)
     if submodule_id is not None:

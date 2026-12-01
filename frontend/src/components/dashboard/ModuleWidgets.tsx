@@ -168,6 +168,7 @@ export function FlashcardsAction() {
         moduleId={module.id}
         topics={module.submodules}
         color={module.color}
+        paused={module.flashcards_paused}
         onChanged={refetch}
       />
     </div>
@@ -254,7 +255,12 @@ export function FlashcardsWidget() {
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm tabular-nums">
+          <p className="flex items-center gap-2 text-sm tabular-nums">
+            {module.flashcards_paused && (
+              <Badge variant="outline" title="Paused in Module settings: these cards don't come due on the Overview">
+                Paused
+              </Badge>
+            )}
             {totalDue > 0 ? `${totalDue} due across the module` : 'All caught up'}
           </p>
           {topicRows.length > 0 && <ul className="space-y-1">{topicRows.map(renderRow)}</ul>}
@@ -270,6 +276,7 @@ export function FlashcardsWidget() {
         color={module.color}
         initialTopic={browsing && browsing.topic !== 'all' ? `${browsing.topic}` : 'all'}
         startWithNewCard={browsing?.startNew}
+        paused={module.flashcards_paused}
         onChanged={refetch}
       />
     </>

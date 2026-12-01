@@ -141,3 +141,30 @@ def test_due_cards_carry_the_interval_each_rating_would_give(client, db):
     assert due["next_intervals"] == {"1": 1, "3": 14, "4": 14, "5": 14}
     db.refresh(card)
     assert (card.interval_days, card.repetitions) == (6, 2)  # previewing doesn't reschedule
+
+
+def test_a_paused_module_drops_out_of_the_overview_due_lists_but_can_still_be_studied(client, db):
+    """#146: due cards in a paused module aren't in the unscoped lists (the Overview's), but asking for that
+    module or one of its topics still returns them, and pausing never touches the scheduling."""
+    paused = make_card(db)  # due on DUE, which is in the past
+    loose = Flashcard(module_id=paused.module_id, front="Q", back="A", due_at=DUE)
+    other = Flashcard(module=Module(name="Databases", created_at=NOW), front="SQL?", back="Yes", due_at=DUE)
+    db.add_all([loose, other])
+    db.commit()
+
+    assert client.patch(f"/modules/{paused.module_id}", json={"flashcards_paused": True}).json()["flashcards_paused"]
+
+    def due_ids(query: str = "") -> set[int]:
+        return {c["id"] for c in client.get(f"/flashcards/due{query}").json()}
+
+    assert due_ids() == {other.id}
+    assert due_ids("?no_submodule=true") == {other.id}
+    assert due_ids(f"?module_id={paused.module_id}") == {paused.id, loose.id}
+    assert due_ids(f"?submodule_id={paused.submodule_id}") == {paused.id}
+
+    # Null leaves it paused; resuming brings the cards straight back, schedules unchanged.
+    assert client.patch(f"/modules/{paused.module_id}", json={"flashcards_paused": None}).json()["flashcards_paused"]
+    client.patch(f"/modules/{paused.module_id}", json={"flashcards_paused": False})
+    assert due_ids() == {paused.id, loose.id, other.id}
+    db.refresh(paused)
+    assert (paused.due_at, paused.interval_days, paused.repetitions) == (DUE, 6, 2)

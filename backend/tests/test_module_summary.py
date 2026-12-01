@@ -9,7 +9,7 @@ from app.models.module import Module
 
 
 def make_module(assignments: list[Assignment] | None = None, lectures: list[Lecture] | None = None) -> Module:
-    module = Module(id=1, name="Test Module", color="#6366f1")
+    module = Module(id=1, name="Test Module", color="#6366f1", flashcards_paused=False)
     module.assignments = assignments or []
     module.lectures = lectures or []
     return module

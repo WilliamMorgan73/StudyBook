@@ -1,4 +1,4 @@
-import { CalendarClock, CircleCheck, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { CalendarClock, CircleCheck, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -122,6 +122,21 @@ export function ModuleSettingsDialog({
     }
   }
 
+  const [savingPaused, setSavingPaused] = useState(false)
+  const paused = module.flashcards_paused
+  async function togglePaused() {
+    setSavingPaused(true)
+    setIdentityError(null)
+    try {
+      await updateModule(module.id, { flashcards_paused: !paused })
+      onChanged()
+    } catch (err) {
+      setIdentityError(err instanceof Error ? err.message : 'Could not save changes.')
+    } finally {
+      setSavingPaused(false)
+    }
+  }
+
   async function handleDeleteModule() {
     await deleteWithUndo({
       label: module.name,
@@ -222,6 +237,21 @@ export function ModuleSettingsDialog({
                   <Button size="sm" variant="outline" onClick={toggleCompleted} disabled={savingCompleted} className="shrink-0">
                     {completed ? <RotateCcw /> : <CircleCheck />}
                     {completionActionLabel(completed)}
+                  </Button>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 border-t pt-4">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium">{paused ? 'Flashcards paused' : 'Flashcards'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {paused
+                        ? 'Its cards stay out of the Overview’s due lists. Study them from this module whenever you like; resuming brings anything overdue back.'
+                        : 'Pause to keep its cards from coming due on the Overview, e.g. for a module you’ve finished. Nothing is reset.'}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={togglePaused} disabled={savingPaused} className="shrink-0">
+                    {paused ? <Play /> : <Pause />}
+                    {paused ? 'Resume flashcards' : 'Pause flashcards'}
                   </Button>
                 </div>
 

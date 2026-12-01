@@ -22,6 +22,8 @@ export interface ModuleRead {
   completed_at: string | null
   /** The year it belongs to (#101). Set for every module the API creates. */
   year_id: number | null
+  /** Its cards are left out of the Overview's due lists and counts, but can be studied from the module (#146). */
+  flashcards_paused: boolean
 }
 
 export interface AssignmentProgress {
@@ -45,6 +47,7 @@ export interface ModuleSummary {
   credits: number | null
   completed_at: string | null
   year_id: number | null
+  flashcards_paused: boolean
   current_grade: number | null
   next_lecture_at: string | null
   assignment_progress: AssignmentProgress
@@ -376,6 +379,7 @@ export type ModuleUpdateInput = Partial<ModuleCreateInput> & {
   banner?: ModuleBannerConfig | null
   /** A time marks the module completed; null reopens it. */
   completed_at?: string | null
+  flashcards_paused?: boolean
 }
 
 export interface AssignmentCreateInput {
