@@ -119,4 +119,4 @@ def delete_flashcard(flashcard_id: int, db: Session = Depends(get_db)) -> Delete
     card = db.get(Flashcard, flashcard_id)
     if card is None:
         raise HTTPException(404, "Flashcard not found")
-    return DeleteResult(undo_token=delete_with_undo(db, card))
+    return DeleteResult(undo_token=delete_with_undo(db, [card]))

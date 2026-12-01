@@ -19,19 +19,17 @@ import shutil
 import uuid
 import zipfile
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
-from decimal import Decimal
-from enum import Enum
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from alembic.script import ScriptDirectory
-from sqlalchemy import JSON, Date, DateTime, Numeric, Table, Time, inspect, null, select
-from sqlalchemy import Enum as SAEnum
+from sqlalchemy import Table, inspect, select
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.database import Base
+from app.services.row_codec import RowDecodeError, decode_row, encode_row
 
 FORMAT = "studybook-backup"
 FORMAT_VERSION = 1
@@ -75,58 +73,18 @@ def current_revision() -> str:
     return head
 
 
-# --- encoding --------------------------------------------------------------------------------------------
+# --- decoding --------------------------------------------------------------------------------------------
 
 
-def encode_value(value: Any) -> Any:
-    if isinstance(value, Enum):
-        return value.name  # SQLAlchemy's Enum stores (and accepts) member names
-    if isinstance(value, (datetime, date, time)):
-        return value.isoformat()
-    if isinstance(value, Decimal):
-        return str(value)
-    return value
-
-
-def _decoder(column_type: Any):
-    if isinstance(column_type, DateTime):
-        return datetime.fromisoformat
-    if isinstance(column_type, Date):
-        return date.fromisoformat
-    if isinstance(column_type, Time):
-        return time.fromisoformat
-    if isinstance(column_type, SAEnum):
-        return str
-    if isinstance(column_type, Numeric):
-        return Decimal if column_type.asdecimal else float
-    return None
-
-
-def decode_row(table: Table, row: Any, *, drop_unknown: bool) -> dict[str, Any]:
-    if not isinstance(row, dict):
-        raise BackupError(f"The backup is damaged: a row in {table.name} isn't an object.")
-    secrets = SECRET_COLUMNS.get(table.name, ())
-    decoded: dict[str, Any] = {}
-    for name, value in row.items():
-        if name in secrets:
-            continue
-        if name not in table.columns:
-            if drop_unknown:
-                continue
-            raise BackupError(f"The backup is damaged: {table.name} has an unknown column {name!r}.")
-        column_type = table.columns[name].type
-        if value is None and isinstance(column_type, JSON):
-            # Plain None would be stored as the JSON text 'null', not SQL NULL.
-            decoded[name] = null()
-            continue
-        decode = _decoder(column_type)
-        if value is not None and decode is not None:
-            try:
-                value = decode(value)
-            except (TypeError, ValueError, ArithmeticError) as exc:
-                raise BackupError(f"The backup is damaged: bad value for {table.name}.{name}.") from exc
-        decoded[name] = value
-    return decoded
+def _decode_backup_row(table: Table, row: Any, *, drop_unknown: bool) -> dict[str, Any]:
+    """A backup row decoded for `table`, without its secret columns (a restore keeps the current ones)."""
+    if isinstance(row, dict):
+        secrets = SECRET_COLUMNS.get(table.name, ())
+        row = {name: value for name, value in row.items() if name not in secrets}
+    try:
+        return decode_row(table, row, drop_unknown=drop_unknown)
+    except RowDecodeError as exc:
+        raise BackupError(f"The backup is damaged: {exc}.") from exc
 
 
 # --- writing ---------------------------------------------------------------------------------------------
@@ -151,7 +109,7 @@ def write_backup(db: Session, out_path: Path, *, upload_dir: Path, revision: str
             columns = [column for column in table.columns if column.name in existing and column.name not in secrets]
             rows = []
             for row in db.execute(select(*columns)).mappings():
-                encoded = {key: encode_value(value) for key, value in row.items()}
+                encoded = encode_row(dict(row))
                 if table.name == "attachments":
                     encoded["file_path"] = _relative_upload_path(encoded["file_path"], upload_root)
                 rows.append(encoded)
@@ -240,7 +198,7 @@ def read_backup(zip_path: Path) -> ParsedBackup:
             if not isinstance(raw, list):
                 raise BackupError(f"The backup is damaged: {name} isn't a list of rows.")
             table = tables[table_name]
-            rows[table_name] = [decode_row(table, row, drop_unknown=older) for row in raw]
+            rows[table_name] = [_decode_backup_row(table, row, drop_unknown=older) for row in raw]
 
         for attachment in rows["attachments"]:
             file_path = attachment.get("file_path")

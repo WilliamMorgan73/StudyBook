@@ -14,13 +14,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 # The backup tests' "one row in every table" seed, so undo is checked against every kind of link.
-from test_backup import seed, snapshot
+from test_backup import T0, seed, snapshot
 
 import app.models  # registers every table (the name `app` is rebound below)
 from app.core.config import settings
 from app.core.database import Base, create_sqlite_engine, get_db
 from app.main import app
-from app.models import Flashcard, ModuleLink
+from app.models import Flashcard, Lecture, ModuleLink, Submodule
 from app.services import undo as undo_service
 
 FILE = "submodules/3/abc.png"
@@ -172,3 +172,36 @@ def test_undo_keeps_sql_nulls_in_json_columns(client, db):
     token = delete(client, "/modules/7")
     client.post(f"/undo/{token}")
     assert db.execute(text("SELECT dashboard_layout IS NULL FROM modules WHERE id = 7")).scalar() == 1
+
+
+def add_lectures(db: Session, *lectures: Lecture) -> None:
+    db.add_all(lectures)
+    db.commit()
+
+
+def test_a_series_goes_in_one_delete_and_comes_back_in_one_undo(client, db):
+    topic = db.get(Submodule, 3)
+    add_lectures(db, Lecture(id=50, module_id=7, title="Lecture 2", scheduled_at=T0, submodules=[topic]))
+    before = snapshot(db)
+
+    token = delete(client, "/lectures?ids=5&ids=50")
+    assert db.scalars(select(Lecture.id)).all() == []
+    assert client.post(f"/undo/{token}").status_code == 204
+    db.expire_all()
+    assert snapshot(db) == before
+
+
+def test_a_series_with_a_feed_lecture_deletes_nothing(client, db):
+    add_lectures(db, Lecture(id=50, module_id=7, title="Synced", scheduled_at=T0, feed_id=2, feed_uid="u1"))
+    before = snapshot(db)
+    assert client.delete("/lectures?ids=5&ids=50").status_code == 409
+    db.expire_all()
+    assert snapshot(db) == before
+
+
+@pytest.mark.parametrize("query", ["ids=5&ids=999", ""])
+def test_a_series_with_an_unknown_lecture_deletes_nothing(client, db, query):
+    before = snapshot(db)
+    assert client.delete(f"/lectures?{query}").status_code == 422
+    db.expire_all()
+    assert snapshot(db) == before

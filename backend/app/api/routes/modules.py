@@ -91,7 +91,7 @@ def delete_module(module_id: int, db: Session = Depends(get_db)) -> DeleteResult
     module = db.get(Module, module_id)
     if module is None:
         raise HTTPException(404, "Module not found")
-    return DeleteResult(undo_token=delete_with_undo(db, module))
+    return DeleteResult(undo_token=delete_with_undo(db, [module]))
 
 
 @router.post("/{module_id}/related/{related_module_id}", status_code=204)
