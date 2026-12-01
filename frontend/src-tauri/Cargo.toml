@@ -25,3 +25,11 @@ tauri = { version = "2.11.3", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+base64 = "0.22"
+
+# The Now playing widget (src/media.rs): MPRIS over D-Bus on Linux, the system media controls on Windows.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Media_Control", "Storage_Streams", "Foundation"] }

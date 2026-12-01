@@ -13,6 +13,7 @@ import {
   TodoWidget,
   UpcomingWidget,
 } from '@/components/dashboard/ListWidgets'
+import { NowPlayingWidget } from '@/components/dashboard/NowPlayingWidget'
 import { NowWidget } from '@/components/dashboard/NowWidget'
 import { PinnedSettings, PinnedWidget } from '@/components/dashboard/PinnedWidget'
 import { ProgressWidget } from '@/components/dashboard/ProgressWidget'
@@ -46,4 +47,6 @@ export const OVERVIEW_WIDGET_CONTENT: Record<WidgetId, WidgetContent> = {
   cardOfTheDay: { body: <CardOfTheDayWidget />, settings: <CardOfTheDaySettings /> },
   weakestTopics: { body: <WeakestTopicsWidget /> },
   activity: { body: <ActivityWidget /> },
+  // Lays itself out to the widget's shape, like the clock.
+  nowPlaying: { body: <NowPlayingWidget />, scroll: false },
 }

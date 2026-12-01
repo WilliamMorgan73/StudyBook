@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { openPath } from '@tauri-apps/plugin-opener'
@@ -52,4 +53,38 @@ export const desktopWindow = {
  */
 export function openFolder(path: string): Promise<void> {
   return openPath(path)
+}
+
+/** The track the OS says is playing (`src-tauri/src/media.rs`), for the Now playing widget. */
+export interface NowPlaying {
+  title: string
+  artist: string
+  album: string
+  /** https or `data:`; null when the player gives none. */
+  artUrl: string | null
+  playing: boolean
+  /** Where playback was when this was read; the widget counts on from there while playing. */
+  positionMs: number | null
+  lengthMs: number | null
+  /** The app playing it, e.g. "Spotify". */
+  player: string
+}
+
+export type MediaAction = 'playPause' | 'next' | 'previous'
+
+/** What's playing now, or null; also starts the shell's `media-changed` events. Desktop only. */
+export function nowPlaying(): Promise<NowPlaying | null> {
+  return invoke<NowPlaying | null>('media_now_playing')
+}
+
+/** Play/pause, next or previous on the player `nowPlaying` reports. Desktop only. */
+export function mediaControl(action: MediaAction): Promise<void> {
+  return invoke('media_control', { action })
+}
+
+/** Calls `handler` whenever the track, its state or its position changes; returns an unsubscribe. */
+export function onMediaChanged(handler: (playing: NowPlaying | null) => void): () => void {
+  if (!isDesktop) return () => {}
+  const unlisten = listen<NowPlaying | null>('media-changed', (event) => handler(event.payload))
+  return () => void unlisten.then((stop) => stop())
 }

@@ -13,6 +13,7 @@ import type {
   RevisionSession,
   Submodule,
 } from '@/lib/api'
+import type { NowPlaying } from '@/lib/desktop'
 
 /**
  * Made-up data for the setup page's layout previews: one full module and a semester around it,
@@ -29,6 +30,8 @@ export interface SampleData {
   calendar: CalendarEvent[]
   quickTodos: QuickTodo[]
   quickNote: QuickNote
+  /** The Now playing widget's track (made up), with generated cover art in the module's colour. */
+  nowPlaying: NowPlaying
 }
 
 export const SampleDataContext = createContext<SampleData | null>(null)
@@ -358,5 +361,21 @@ export function buildSampleData(now: Date, accent: string): SampleData {
     calendar,
     quickTodos,
     quickNote: { content: 'Group meeting Thursday after the tutorial.\n\nExam timetable comes out next week.' },
+    nowPlaying: {
+      title: 'Late Night Library',
+      artist: 'Quiet Hours',
+      album: 'Study Sessions',
+      artUrl: sampleCover(accent, others[0].color),
+      playing: true,
+      positionMs: 72_000,
+      lengthMs: 204_000,
+      player: 'Spotify',
+    },
   }
+}
+
+/** Made-up cover art: a diagonal gradient between two colours, as a `data:` URL. */
+function sampleCover(from: string, to: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="10" height="10" fill="url(#g)"/><circle cx="5" cy="5" r="2.2" fill="none" stroke="white" stroke-opacity=".5" stroke-width=".4"/><circle cx="5" cy="5" r=".5" fill="white" fill-opacity=".6"/></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }

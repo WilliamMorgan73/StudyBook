@@ -1,4 +1,5 @@
 mod backend;
+mod media;
 
 use serde::Serialize;
 use tauri::webview::DownloadEvent;
@@ -26,6 +27,8 @@ pub fn run() {
     // Settings → Data's "Open folder" for the backups (`opener:allow-open-path` in capabilities/default.json).
     .plugin(tauri_plugin_opener::init())
     .manage(backend::Backend::default())
+    .manage(media::Media::default())
+    .invoke_handler(tauri::generate_handler![media::media_now_playing, media::media_control])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

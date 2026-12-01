@@ -21,6 +21,7 @@ import {
   SubmodulesAction,
   SubmodulesWidget,
 } from '@/components/dashboard/ModuleWidgets'
+import { NowPlayingWidget } from '@/components/dashboard/NowPlayingWidget'
 import { ModuleTimelineWidget, TimelineSettings } from '@/components/dashboard/TimelineWidget'
 import { ModuleWeakestTopicsWidget } from '@/components/dashboard/WeakestTopicsWidget'
 import type { ModuleWidgetId } from '@/lib/moduleLayout'
@@ -50,4 +51,6 @@ export const MODULE_WIDGET_CONTENT: Record<ModuleWidgetId, WidgetContent> = {
   timeline: { body: <ModuleTimelineWidget />, settings: <TimelineSettings /> },
   weakestTopics: { body: <ModuleWeakestTopicsWidget /> },
   activity: { body: <ModuleActivityWidget /> },
+  // Lays itself out to the widget's shape, like the clock.
+  nowPlaying: { body: <NowPlayingWidget />, scroll: false },
 }

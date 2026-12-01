@@ -46,6 +46,7 @@ export type WidgetId =
   | 'cardOfTheDay'
   | 'weakestTopics'
   | 'activity'
+  | 'nowPlaying'
 
 /** A widget's place on the grid. `i` is the instance id, unique on its board. */
 export interface Tile {
@@ -96,6 +97,15 @@ export interface Board<Id extends string> {
 }
 
 /** Widgets on both boards, so both registries share one entry. */
+export const NOW_PLAYING_WIDGET: WidgetInfo = {
+  title: 'Now playing',
+  description: 'Whatever’s playing (Spotify, YouTube…), with play/pause and skip. Desktop app only',
+  minW: 3,
+  minH: 2,
+  defaultW: 4,
+  defaultH: 4,
+}
+
 export const CLOCK_WIDGET: WidgetInfo = {
   title: 'Clock',
   description: 'The time here or anywhere, digital or analog',
@@ -233,7 +243,7 @@ export const WIDGETS: Record<WidgetId, WidgetInfo> = {
     minH: 3,
     defaultW: 6,
     defaultH: 3,
-  },
+  },  nowPlaying: NOW_PLAYING_WIDGET,
 }
 
 export const WIDGET_IDS = Object.keys(WIDGETS) as WidgetId[]
