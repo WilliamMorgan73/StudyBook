@@ -38,6 +38,7 @@ from app.models import (
     QuickTodo,
     RevisionSession,
     Submodule,
+    Year,
 )
 from app.models.enums import (
     AssignmentKind,
@@ -87,17 +88,22 @@ def client(db) -> Iterator[TestClient]:
 
 def seed(db: Session, upload_dir: Path) -> None:
     """One row in every table (the server `now()` defaults don't work on SQLite, so timestamps are explicit)."""
+    db.add(Year(id=1, name="Year 2", position=0, weighting=33.0, credit_cap=120, created_at=T0))
+    db.flush()
     db.add(
         AppSettings(
             id=1,
+            current_year_id=1,
             setup_completed=True,
             anthropic_api_key="sk-ant-secret",
             dashboard_layout=[{"i": "calendar", "x": 0, "y": 0, "w": 6, "h": 4}],
         )
     )
     db.add(QuickNote(id=1, content="Remember the thing"))
-    algebra = Module(id=7, name="Algebra", code="MA101", color="#ff0000", created_at=T0, banner={"ring": "grade"})
-    stats = Module(id=9, name="Statistics", created_at=T0, completed_at=T0)
+    algebra = Module(
+        id=7, name="Algebra", code="MA101", color="#ff0000", created_at=T0, banner={"ring": "grade"}, year_id=1
+    )
+    stats = Module(id=9, name="Statistics", created_at=T0, completed_at=T0, year_id=1)
     db.add_all([algebra, stats])
     db.add(ModuleLink(module_id=7, related_module_id=9))
     db.add(ModuleLink(module_id=9, related_module_id=7))
@@ -286,8 +292,29 @@ def test_older_backup_drops_tables_and_columns_since_removed(tmp_path):
         },
     )
     parsed = read_backup(path)
-    assert parsed.rows["modules"] == [{"id": 1, "name": "A", "created_at": naive(2026, 1, 1)}]
+    # Older than years, so it also gets the "Year 1" the migration would have made (see the test below).
+    assert parsed.rows["modules"] == [{"id": 1, "name": "A", "created_at": naive(2026, 1, 1), "year_id": 1}]
     assert parsed.rows["lectures"] == []
+
+
+def test_backup_from_before_years_restores_into_year_1_with_the_old_credit_cap(db, upload_dir, tmp_path):
+    before_years = "e7a3c9d5b2f1"
+    path = make_zip(
+        tmp_path / "old.zip",
+        {
+            "manifest.json": manifest(alembic_revision=before_years),
+            "tables/app_settings.json": '[{"id": 1, "max_credits": 120, "setup_completed": true}]',
+            "tables/modules.json": '[{"id": 4, "name": "A", "created_at": "2026-01-01T00:00:00"},'
+            ' {"id": 5, "name": "B", "created_at": "2026-01-01T00:00:00"}]',
+        },
+    )
+
+    restore_backup(db, read_backup(path), upload_dir=upload_dir)
+
+    year = db.scalars(select(Year)).one()
+    assert (year.id, year.name, year.credit_cap, year.weighting) == (1, "Year 1", 120, None)
+    assert {m.year_id for m in db.scalars(select(Module))} == {1}
+    assert db.get(AppSettings, 1).current_year_id == 1
 
 
 def test_failed_restore_changes_nothing(db, upload_dir, tmp_path):

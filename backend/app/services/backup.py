@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.database import Base
+from app.models.year import DEFAULT_YEAR_NAME
 from app.services.row_codec import RowDecodeError, decode_row, encode_row
 
 FORMAT = "studybook-backup"
@@ -183,6 +184,7 @@ def read_backup(zip_path: Path) -> ParsedBackup:
 
         tables = {table.name: table for table in _tables()}
         rows: dict[str, list[dict[str, Any]]] = {name: [] for name in tables}
+        raw_settings: list[Any] = []
         for name in names:
             if not name.startswith("tables/"):
                 continue
@@ -198,7 +200,12 @@ def read_backup(zip_path: Path) -> ParsedBackup:
             if not isinstance(raw, list):
                 raise BackupError(f"The backup is damaged: {name} isn't a list of rows.")
             table = tables[table_name]
+            if table_name == "app_settings":
+                raw_settings = raw
             rows[table_name] = [_decode_backup_row(table, row, drop_unknown=older) for row in raw]
+
+        if not rows["years"]:
+            _add_first_year(rows, raw_settings)
 
         for attachment in rows["attachments"]:
             file_path = attachment.get("file_path")
@@ -212,6 +219,19 @@ def read_backup(zip_path: Path) -> ParsedBackup:
             rows=rows,
             upload_files=[name for name in names if name.startswith("uploads/")],
         )
+
+
+def _add_first_year(rows: dict[str, list[dict[str, Any]]], raw_settings: list[Any]) -> None:
+    """A backup from before years (#101) has none: give it the "Year 1" the `a1f4c7e9d3b5` migration
+    would have made, holding every module, with the old `app_settings.max_credits` as its credit cap.
+    That column no longer exists, so it's read from the raw settings rows (decoding dropped it)."""
+    old = raw_settings[0] if raw_settings and isinstance(raw_settings[0], dict) else {}
+    cap = old.get("max_credits")
+    rows["years"] = [{"id": 1, "name": DEFAULT_YEAR_NAME, "position": 0, "credit_cap": cap if isinstance(cap, int) else None}]
+    for module in rows["modules"]:
+        module["year_id"] = 1
+    for settings_row in rows["app_settings"]:
+        settings_row["current_year_id"] = 1
 
 
 # --- restoring -------------------------------------------------------------------------------------------

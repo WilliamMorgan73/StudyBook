@@ -22,11 +22,14 @@ import {
   deleteModule,
   getAppSettings,
   listModules,
+  listYears,
   updateAppSettings,
+  updateYear,
   type AppSettings,
   type ModuleSummary,
   type Skin,
   type ThemeMode,
+  type Year,
 } from '@/lib/api'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 import {
@@ -41,6 +44,7 @@ import {
 import { MODULE_DEFAULT_LAYOUT, MODULE_LAYOUT_PRESETS, MODULE_WIDGETS, moduleBoard } from '@/lib/moduleLayout'
 import { applyTheme, SKINS } from '@/lib/theme'
 import { useAsync } from '@/lib/useAsync'
+import { currentYear } from '@/lib/years'
 import { cn } from '@/lib/utils'
 import { deleteWithUndo } from '@/lib/undoToast'
 
@@ -220,7 +224,13 @@ function Setup({ settings, onFinished }: { settings: AppSettings; onFinished: ()
               <p className="mt-2 max-w-prose shrink-0 text-muted-foreground">{step.intro}</p>
               <div className="mt-6 min-h-0 flex-1">
                 {step.id === 'appearance' && <AppearanceStep settings={settings} />}
-                {step.id === 'modules' && <ModulesStep modules={modules.data} onChanged={modules.refetch} />}
+                {step.id === 'modules' && (
+                  <ModulesStep
+                    modules={modules.data}
+                    onChanged={modules.refetch}
+                    currentYearId={settings.current_year_id}
+                  />
+                )}
                 {step.id === 'layout' && <LayoutStep page="module" settings={settings} accent={accent} />}
                 {step.id === 'overview' && <LayoutStep page="overview" settings={settings} accent={accent} />}
                 {step.id === 'ai' && (
@@ -308,7 +318,79 @@ function AppearanceStep({ settings }: { settings: AppSettings }) {
   )
 }
 
-function ModulesStep({ modules, onChanged }: { modules: ModuleSummary[] | null; onChanged: () => Promise<void> }) {
+/** The year new modules go into (the current one): its name and credit cap, saved on blur. */
+function FirstYearFields({ currentYearId }: { currentYearId: number | null }) {
+  const years = useAsync(() => listYears(), [])
+  const year = currentYear(years.data, { current_year_id: currentYearId })
+  if (!year) return <Skeleton className="h-16 w-full" />
+  // Keyed on the saved values, so the drafts reset after each save.
+  return <YearFieldsForm key={`${year.id}:${year.name}:${year.credit_cap}`} year={year} onSaved={years.refetch} />
+}
+
+function YearFieldsForm({ year, onSaved }: { year: Year; onSaved: () => Promise<void> }) {
+  const [name, setName] = useState(year.name)
+  const [cap, setCap] = useState(year.credit_cap === null ? '' : String(year.credit_cap))
+  const [error, setError] = useState<string | null>(null)
+
+  async function save(input: { name?: string; credit_cap?: number | null }) {
+    setError(null)
+    try {
+      await updateYear(year.id, input)
+      await onSaved()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the year.')
+    }
+  }
+
+  function commitName() {
+    const trimmed = name.trim()
+    if (!trimmed) setName(year.name)
+    else if (trimmed !== year.name) void save({ name: trimmed })
+  }
+
+  function commitCap() {
+    const value = cap.trim() === '' ? null : Number(cap)
+    if (value !== null && (Number.isNaN(value) || value < 0)) setCap(year.credit_cap === null ? '' : String(year.credit_cap))
+    else if (value !== year.credit_cap) void save({ credit_cap: value })
+  }
+
+  return (
+    <div className="shrink-0 space-y-1.5">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-year-name">Year</Label>
+          <Input id="setup-year-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={commitName} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-year-cap">Credit cap</Label>
+          <Input
+            id="setup-year-cap"
+            type="number"
+            min={0}
+            value={cap}
+            onChange={(e) => setCap(e.target.value)}
+            onBlur={commitCap}
+            placeholder="No limit"
+          />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        The modules below go in this year. Add more years, and their weightings, later in Settings → Years.
+      </p>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+function ModulesStep({
+  modules,
+  onChanged,
+  currentYearId,
+}: {
+  modules: ModuleSummary[] | null
+  onChanged: () => Promise<void>
+  currentYearId: number | null
+}) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [credits, setCredits] = useState('')
@@ -363,6 +445,7 @@ function ModulesStep({ modules, onChanged }: { modules: ModuleSummary[] | null; 
 
   return (
     <div className="flex h-full max-w-3xl flex-col gap-4">
+      <FirstYearFields currentYearId={currentYearId} />
       <form onSubmit={handleAdd} className="shrink-0 space-y-4 rounded-xl bg-muted/40 p-4">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_6rem]">
           <div className="space-y-1.5">

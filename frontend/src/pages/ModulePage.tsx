@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   getAppSettings,
+  listYears,
   getModule,
   isNotFound,
   listRevisionSessions,
@@ -36,6 +37,7 @@ import { MODULE_DEFAULT_LAYOUT, MODULE_WIDGETS, moduleBoard, type ModuleWidgetId
 import { normalizeBanner } from '@/lib/moduleBanner'
 import { enter } from '@/lib/motion'
 import { useAsync } from '@/lib/useAsync'
+import { otherYearName } from '@/lib/years'
 
 /** How far ahead the Upcoming revision widget looks. */
 const UPCOMING_REVISION_DAYS = 14
@@ -72,6 +74,7 @@ function ModuleView({ id }: { id: number }) {
   )
   // Uncustomised modules (and Reset) use the user's default module layout, if they've set one.
   const appSettings = useAsync(() => getAppSettings(), [])
+  const years = useAsync(() => listYears(), [])
   const board = useMemo(() => moduleBoard(appSettings.data?.default_module_layout ?? null), [appSettings.data])
   const [savingDefault, setSavingDefault] = useState(false)
   const editor = useLayoutEditor(board, module?.dashboard_layout ?? null, async (layout) => {
@@ -219,6 +222,7 @@ function ModuleView({ id }: { id: number }) {
         config={normalizeBanner(module.banner)}
         editing={editing}
         onCustomise={() => setBannerOpen(true)}
+        otherYear={otherYearName(years.data, appSettings.data, module.year_id)}
       />
 
       <div className="min-h-0 flex-1 px-6 py-4">

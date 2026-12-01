@@ -14,6 +14,7 @@ from app.core.database import create_sqlite_engine, get_db
 from app.main import app
 from app.models.app_settings import AppSettings
 from app.models.module import Module
+from app.models.year import Year
 from app.services import ai
 from app.services.ai import AIError, FakeAIClient
 from app.services.ai_models import AI_MODEL_IDS, DEFAULT_AI_MODEL
@@ -25,6 +26,7 @@ GEMINI_SECRET = "AIza-test-0123456789abcdef"
 @pytest.fixture
 def db() -> Iterator[Session]:
     engine = create_sqlite_engine("sqlite://", poolclass=StaticPool)
+    Year.__table__.create(engine)
     AppSettings.__table__.create(engine)
     Module.__table__.create(engine)  # read by the first-run check when the settings row is created
     session = sessionmaker(bind=engine)()

@@ -11,6 +11,7 @@ from app.models.quick_todo import QuickTodo
 from app.models.revision_session import RevisionSession
 from app.models.submodule import Submodule
 from app.models.todo import AssignmentTodo
+from app.models.year import Year
 
 __all__ = [
     "AppSettings",
@@ -30,4 +31,5 @@ __all__ = [
     "QuickTodo",
     "RevisionSession",
     "Submodule",
+    "Year",
 ]

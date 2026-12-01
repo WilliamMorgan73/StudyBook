@@ -11,10 +11,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { deleteModule, getAppSettings, listModules, updateModule, type ModuleDetail } from '@/lib/api'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { deleteModule, listModules, listYears, updateModule, type ModuleDetail } from '@/lib/api'
 import { completedLabel, completionActionLabel, setModuleCompleted } from '@/lib/moduleCompletion'
 import { deleteWithUndo } from '@/lib/undoToast'
 import { useAsync } from '@/lib/useAsync'
+import { creditCapOf } from '@/lib/years'
 
 type Category = 'general' | 'lectures'
 
@@ -44,17 +46,20 @@ export function ModuleSettingsDialog({
   const navigate = useNavigate()
   const [category, setCategory] = useState<Category>('general')
 
-  const { data: appSettings } = useAsync(() => getAppSettings(), [])
+  const { data: years } = useAsync(() => listYears(), [])
   const { data: allModules } = useAsync(() => listModules(), [])
-  const maxCredits = appSettings?.max_credits ?? null
-  const otherCredits = (allModules ?? [])
-    .filter((m) => m.id !== module.id)
-    .reduce((sum, m) => sum + (m.credits ?? 0), 0)
 
   const [name, setName] = useState(module.name)
   const [code, setCode] = useState(module.code ?? '')
   const [credits, setCredits] = useState(module.credits !== null ? String(module.credits) : '')
   const [color, setColor] = useState(module.color)
+  const [yearId, setYearId] = useState(module.year_id)
+  // The cap of the year it's going into, against the other modules already there.
+  const maxCredits = creditCapOf(years, yearId)
+  const otherCredits = (allModules ?? [])
+    .filter((m) => m.id !== module.id && m.year_id === yearId)
+    .reduce((sum, m) => sum + (m.credits ?? 0), 0)
+  const yearName = years?.find((y) => y.id === yearId)?.name
   const [savingIdentity, setSavingIdentity] = useState(false)
   const [identityError, setIdentityError] = useState<string | null>(null)
 
@@ -65,9 +70,10 @@ export function ModuleSettingsDialog({
       setCode(module.code ?? '')
       setCredits(module.credits !== null ? String(module.credits) : '')
       setColor(module.color)
+      setYearId(module.year_id)
       setIdentityError(null)
     }
-  }, [open, module.name, module.code, module.credits, module.color])
+  }, [open, module.name, module.code, module.credits, module.color, module.year_id])
 
   async function saveIdentity() {
     if (!name.trim()) {
@@ -77,7 +83,7 @@ export function ModuleSettingsDialog({
     const creditsValue = credits ? Number(credits) : null
     if (creditsValue !== null && maxCredits !== null && otherCredits + creditsValue > maxCredits) {
       setIdentityError(
-        `That's ${otherCredits + creditsValue} credits total, over your ${maxCredits}-credit max (${maxCredits - otherCredits} left for this module).`,
+        `That's ${otherCredits + creditsValue} credits in ${yearName ?? 'this year'}, over its ${maxCredits}-credit max (${maxCredits - otherCredits} left for this module).`,
       )
       return
     }
@@ -85,7 +91,13 @@ export function ModuleSettingsDialog({
     setIdentityError(null)
     try {
       const newCode = code.trim() || null
-      await updateModule(module.id, { name: name.trim(), code: newCode, credits: creditsValue, color })
+      await updateModule(module.id, {
+        name: name.trim(),
+        code: newCode,
+        credits: creditsValue,
+        color,
+        ...(yearId !== null && yearId !== module.year_id ? { year_id: yearId } : {}),
+      })
       onChanged()
       if (newCode !== null && newCode !== module.code) onCodeSaved()
     } catch (err) {
@@ -160,11 +172,30 @@ export function ModuleSettingsDialog({
                     />
                   </div>
                 </div>
-                {maxCredits !== null && (
-                  <p className="-mt-2 text-xs text-muted-foreground">
-                    {otherCredits} of {maxCredits} max credits used by your other modules.
-                  </p>
-                )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="module-year">Year</Label>
+                  <Select
+                    value={yearId !== null ? String(yearId) : undefined}
+                    onValueChange={(v) => setYearId(Number(v))}
+                    disabled={!years}
+                  >
+                    <SelectTrigger id="module-year" className="w-full">
+                      <SelectValue placeholder="Choose a year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {years?.map((y) => (
+                        <SelectItem key={y.id} value={String(y.id)}>
+                          {y.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {maxCredits !== null && (
+                    <p className="text-xs text-muted-foreground">
+                      {otherCredits} of {maxCredits} max credits used by {yearName}'s other modules.
+                    </p>
+                  )}
+                </div>
 
                 <div className="space-y-1.5">
                   <Label>Color</Label>

@@ -15,6 +15,7 @@ from app.core.database import create_sqlite_engine, get_db
 from app.main import app
 from app.models.module import Module
 from app.models.quick_todo import QuickTodo
+from app.models.year import Year
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC).replace(tzinfo=None)
 
@@ -24,6 +25,7 @@ def db() -> Iterator[Session]:
     engine = create_sqlite_engine("sqlite://", poolclass=StaticPool)
     # SQLite only enforces foreign keys (and so ON DELETE CASCADE) when asked.
     event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
+    Year.__table__.create(engine)
     Module.__table__.create(engine)
     QuickTodo.__table__.create(engine)
     session = sessionmaker(bind=engine)()

@@ -145,8 +145,11 @@ function OverviewPreview({
   const calendar = useOverviewCalendar()
   const data: OverviewData = {
     modules: loaded(sample.modules),
-    // Their own settings, but no credit cap: it would hide the sample's "Add module" tile.
-    appSettings: { ...settings, max_credits: null },
+    allModules: loaded(sample.modules),
+    appSettings: settings,
+    // No years, so no credit cap: it would hide the sample's "Add module" tile.
+    years: null,
+    currentYear: null,
     calendar,
     agendaPlaced: layout.some((item) => item.type === 'agenda'),
     moduleName: (id) => sample.modules.find((m) => m.id === id)?.name ?? 'Unknown module',

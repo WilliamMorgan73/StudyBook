@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, String, Text
+from sqlalchemy import JSON, ForeignKey, String, Text
 from sqlalchemy import false as sa_false
 from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,7 +13,9 @@ class AppSettings(Base):
     __tablename__ = "app_settings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    max_credits: Mapped[int | None]
+    # The year the app shows (#101). Null after that year is deleted; `crud/years.py::current_year`
+    # then falls back to the first year.
+    current_year_id: Mapped[int | None] = mapped_column(ForeignKey("years.id", ondelete="SET NULL"))
     theme_mode: Mapped[str] = mapped_column(String(10), default="system")
     skin: Mapped[str] = mapped_column(String(20), default="default")
     table_alignment: Mapped[str] = mapped_column(String(10), default="left")

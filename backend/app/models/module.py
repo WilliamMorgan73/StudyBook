@@ -24,6 +24,12 @@ class Module(Base):
     banner: Mapped[dict | None] = mapped_column(JSON)
     # When the module was marked completed (local time); null while it's open.
     completed_at: Mapped[datetime | None]
+    # Always set through the API (new modules default to the current year). Nullable in the schema only
+    # because SQLite can't add a NOT NULL foreign key column without rebuilding `modules`, and a rebuild
+    # with foreign keys on would cascade-delete everything that belongs to a module.
+    year_id: Mapped[int | None] = mapped_column(ForeignKey("years.id"))
+
+    year: Mapped["Year | None"] = relationship(back_populates="modules")  # noqa: F821
 
     lectures: Mapped[list["Lecture"]] = relationship(back_populates="module", cascade="all, delete-orphan")  # noqa: F821
     assignments: Mapped[list["Assignment"]] = relationship(back_populates="module", cascade="all, delete-orphan")  # noqa: F821

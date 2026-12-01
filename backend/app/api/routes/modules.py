@@ -3,9 +3,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.crud.app_settings import get_or_create_settings
 from app.crud.calendar_feeds import refresh_module_lectures
 from app.crud.modules import build_module_summary
+from app.crud.years import current_year
 from app.models.module import Module, ModuleLink
+from app.models.year import Year
 from app.schemas.module import (
     ModuleCreate,
     ModuleDetail,
@@ -20,6 +23,11 @@ from app.services.undo import delete_with_undo
 router = APIRouter(prefix="/modules", tags=["modules"])
 
 
+def _check_year(db: Session, year_id: int) -> None:
+    if db.get(Year, year_id) is None:
+        raise HTTPException(422, "That year doesn't exist")
+
+
 @router.get("", response_model=list[ModuleSummary])
 def list_modules(db: Session = Depends(get_db)) -> list[ModuleSummary]:
     modules = db.scalars(select(Module)).all()
@@ -28,7 +36,12 @@ def list_modules(db: Session = Depends(get_db)) -> list[ModuleSummary]:
 
 @router.post("", response_model=ModuleRead, status_code=201)
 def create_module(payload: ModuleCreate, db: Session = Depends(get_db)) -> Module:
-    module = Module(**payload.model_dump())
+    values = payload.model_dump()
+    if values["year_id"] is None:
+        values["year_id"] = current_year(db, get_or_create_settings(db)).id
+    else:
+        _check_year(db, values["year_id"])
+    module = Module(**values)
     db.add(module)
     db.commit()
     db.refresh(module)
@@ -79,7 +92,13 @@ def update_module(module_id: int, payload: ModuleUpdate, db: Session = Depends(g
     module = db.get(Module, module_id)
     if module is None:
         raise HTTPException(404, "Module not found")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    if "year_id" in changes:
+        if changes["year_id"] is None:
+            del changes["year_id"]
+        else:
+            _check_year(db, changes["year_id"])
+    for field, value in changes.items():
         setattr(module, field, value)
     db.commit()
     db.refresh(module)

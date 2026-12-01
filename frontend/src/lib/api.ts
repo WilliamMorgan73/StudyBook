@@ -20,6 +20,8 @@ export interface ModuleRead {
   credits: number | null
   /** When the module was marked completed (local time); null while it's open. */
   completed_at: string | null
+  /** The year it belongs to (#101). Set for every module the API creates. */
+  year_id: number | null
 }
 
 export interface AssignmentProgress {
@@ -42,6 +44,7 @@ export interface ModuleSummary {
   term: string | null
   credits: number | null
   completed_at: string | null
+  year_id: number | null
   current_grade: number | null
   next_lecture_at: string | null
   assignment_progress: AssignmentProgress
@@ -361,6 +364,8 @@ export interface ModuleCreateInput {
   color?: string
   term?: string | null
   credits?: number | null
+  /** Omit on create for the current year; on update, moves the module to that year. */
+  year_id?: number
 }
 
 export type ModuleUpdateInput = Partial<ModuleCreateInput> & {
@@ -570,13 +575,58 @@ export function deleteModule(id: number) {
   return request<DeleteResult>(`/modules/${id}`, { method: 'DELETE' })
 }
 
+/** A year of study (#101). Every module belongs to one. */
+export interface Year {
+  id: number
+  name: string
+  position: number
+  /** Percent of the degree; null when the year isn't weighted. All years together are at most 100. */
+  weighting: number | null
+  /** Null means no credit limit. */
+  credit_cap: number | null
+  module_count: number
+  /** Credits of the modules in this year. */
+  credits_used: number
+}
+
+export type YearInput = Partial<Pick<Year, 'name' | 'weighting' | 'credit_cap'>>
+
+/** Every year, in order. */
+export function listYears() {
+  return request<Year[]>('/years')
+}
+
+export function createYear(input: YearInput & { name: string }) {
+  return postJson<Year>('/years', input)
+}
+
+export function updateYear(id: number, input: YearInput) {
+  return patchJson<Year>(`/years/${id}`, input)
+}
+
+/** `ids` is every year's id in the new order. */
+export function reorderYears(ids: number[]) {
+  return request<Year[]>('/years/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+}
+
+/** 409 while the year holds modules, or when it's the last one. */
+export function deleteYear(id: number) {
+  return request<DeleteResult>(`/years/${id}`, { method: 'DELETE' })
+}
+
 /** Every assignment in every module. */
 export function listAssignments() {
   return request<Assignment[]>('/assignments')
 }
 
-export function listUpcomingAssignments(limit = 5) {
-  return request<Assignment[]>(`/assignments?upcoming=true&limit=${limit}`)
+/** Unfinished assignments, soonest first; `yearId` keeps one year's modules' (#101). */
+export function listUpcomingAssignments(limit = 5, yearId?: number | null) {
+  const year = yearId != null ? `&year_id=${yearId}` : ''
+  return request<Assignment[]>(`/assignments?upcoming=true&limit=${limit}${year}`)
 }
 
 export function getAssignment(id: number) {
@@ -898,7 +948,8 @@ export interface DashboardLayoutItem {
 }
 
 export interface AppSettings {
-  max_credits: number | null
+  /** The year the app shows. Null only after that year was deleted; the first year is then current. */
+  current_year_id: number | null
   theme_mode: ThemeMode
   skin: Skin
   table_alignment: TableAlignment

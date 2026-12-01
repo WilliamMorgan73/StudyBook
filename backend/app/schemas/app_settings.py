@@ -25,7 +25,8 @@ class AppSettingsRead(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    max_credits: int | None = None
+    # Null only when the year it pointed at was deleted; the first year is then current.
+    current_year_id: int | None = None
     theme_mode: ThemeMode = "system"
     skin: Skin = "default"
     table_alignment: TableAlignment = "left"
@@ -64,7 +65,8 @@ class AppSettingsRead(BaseModel):
 
 
 class AppSettingsUpdate(BaseModel):
-    max_credits: int | None = None
+    # Must name an existing year; null is ignored.
+    current_year_id: int | None = None
     theme_mode: ThemeMode | None = None
     skin: Skin | None = None
     table_alignment: TableAlignment | None = None

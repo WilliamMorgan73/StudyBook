@@ -36,7 +36,8 @@ class ModuleBase(BaseModel):
 
 
 class ModuleCreate(ModuleBase):
-    pass
+    # Omit for the current year.
+    year_id: int | None = None
 
 
 class ModuleUpdate(BaseModel):
@@ -52,6 +53,8 @@ class ModuleUpdate(BaseModel):
     banner: ModuleBanner | None = None
     # A time marks the module completed; null reopens it.
     completed_at: datetime | None = None
+    # Moves the module to another year; null is ignored (every module has a year).
+    year_id: int | None = None
 
 
 class ModuleRead(ModuleBase):
@@ -59,6 +62,7 @@ class ModuleRead(ModuleBase):
 
     id: int
     completed_at: datetime | None = None
+    year_id: int | None = None
 
 
 class AssignmentProgress(BaseModel):
