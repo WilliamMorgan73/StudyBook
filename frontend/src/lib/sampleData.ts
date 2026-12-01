@@ -12,6 +12,7 @@ import type {
   QuickTodo,
   RevisionSession,
   Submodule,
+  Year,
 } from '@/lib/api'
 import type { NowPlaying } from '@/lib/desktop'
 
@@ -32,6 +33,9 @@ export interface SampleData {
   quickNote: QuickNote
   /** The Now playing widget's track (made up), with generated cover art in the module's colour. */
   nowPlaying: NowPlaying
+  /** A three-year degree: the sample modules are in Year 2, the current one; Year 1 isn't weighted. */
+  years: Year[]
+  currentYearId: number
 }
 
 export const SampleDataContext = createContext<SampleData | null>(null)
@@ -361,6 +365,13 @@ export function buildSampleData(now: Date, accent: string): SampleData {
     calendar,
     quickTodos,
     quickNote: { content: 'Group meeting Thursday after the tutorial.\n\nExam timetable comes out next week.' },
+    years: [
+      { id: 9701, name: 'Year 1', position: 0, weighting: null, credit_cap: null, module_count: 0, credits_used: 0 },
+      // The id the sample modules' `year_id` points at.
+      { id: 1, name: 'Year 2', position: 1, weighting: 40, credit_cap: null, module_count: 3, credits_used: 60 },
+      { id: 9703, name: 'Year 3', position: 2, weighting: 60, credit_cap: null, module_count: 0, credits_used: 0 },
+    ],
+    currentYearId: 1,
     nowPlaying: {
       title: 'Late Night Library',
       artist: 'Quiet Hours',

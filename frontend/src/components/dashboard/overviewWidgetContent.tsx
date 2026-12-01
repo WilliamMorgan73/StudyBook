@@ -18,6 +18,7 @@ import { NowWidget } from '@/components/dashboard/NowWidget'
 import { PinnedSettings, PinnedWidget } from '@/components/dashboard/PinnedWidget'
 import { ProgressWidget } from '@/components/dashboard/ProgressWidget'
 import { TimelineSettings, TimelineWidget } from '@/components/dashboard/TimelineWidget'
+import { DegreeProgressWidget, YearsWidget } from '@/components/dashboard/YearWidgets'
 import { WeakestTopicsWidget } from '@/components/dashboard/WeakestTopicsWidget'
 import { QuickNotepad } from '@/components/QuickNotepad'
 import type { WidgetId } from '@/lib/dashboardLayout'
@@ -49,4 +50,7 @@ export const OVERVIEW_WIDGET_CONTENT: Record<WidgetId, WidgetContent> = {
   activity: { body: <ActivityWidget /> },
   // Lays itself out to the widget's shape, like the clock.
   nowPlaying: { body: <NowPlayingWidget />, scroll: false },
+  // The ring sizes itself to the widget, like Progress.
+  degreeProgress: { body: <DegreeProgressWidget />, scroll: false },
+  years: { body: <YearsWidget /> },
 }
