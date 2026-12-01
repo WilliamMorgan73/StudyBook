@@ -5,5 +5,13 @@ fn main() {
   for dir in ["resources/backend", "resources/frontend"] {
     std::fs::create_dir_all(dir).expect("create resource folder");
   }
-  tauri_build::build()
+  // The packaged app loads its page from the bundled server (http://127.0.0.1), which Tauri counts as a
+  // remote origin, and it blocks remote pages from the app's own commands unless a capability grants
+  // them. Declaring them here generates `allow-<command>` permissions; capabilities/default.json grants
+  // them. Every app command must be listed: once a manifest exists, unlisted ones are blocked everywhere.
+  tauri_build::try_build(
+    tauri_build::Attributes::new()
+      .app_manifest(tauri_build::AppManifest::new().commands(&["media_now_playing", "media_control"])),
+  )
+  .expect("failed to run tauri-build")
 }

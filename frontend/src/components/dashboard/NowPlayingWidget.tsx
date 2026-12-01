@@ -16,6 +16,8 @@ const COLUMN_HEIGHT = 140
 interface Reading {
   track: NowPlaying | null
   readAt: number
+  /** The shell refused or failed the read (e.g. a missing permission); shown rather than "Nothing playing". */
+  failed?: boolean
 }
 
 /**
@@ -33,7 +35,10 @@ function useNowPlaying(): [Reading | undefined, (reading: Reading) => void] {
     const stop = onMediaChanged((track) => setReading({ track, readAt: Date.now() }))
     nowPlaying()
       .then((track) => live && setReading({ track, readAt: Date.now() }))
-      .catch(() => live && setReading({ track: null, readAt: Date.now() }))
+      .catch((error: unknown) => {
+        console.error('Now playing: reading the media session failed', error)
+        if (live) setReading({ track: null, readAt: Date.now(), failed: true })
+      })
     return () => {
       live = false
       stop()
@@ -58,6 +63,9 @@ export function NowPlayingWidget() {
   }
   if (reading === undefined) return null
   const { track, readAt } = reading
+  if (reading.failed) {
+    return <Message title="Couldn’t read what’s playing">The desktop app wasn’t allowed to ask the system. Restart it after updating.</Message>
+  }
   if (track === null) {
     return <Message title="Nothing playing">Play something in Spotify, a browser or any media app.</Message>
   }

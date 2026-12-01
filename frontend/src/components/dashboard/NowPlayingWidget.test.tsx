@@ -9,6 +9,7 @@ import { buildSampleData, SampleDataContext } from '@/lib/sampleData'
 const shell = vi.hoisted(() => ({
   desktop: true,
   track: null as NowPlaying | null,
+  reject: false,
   handler: null as ((track: NowPlaying | null) => void) | null,
   control: vi.fn<(action: string) => Promise<void>>(async () => {}),
 }))
@@ -17,7 +18,10 @@ vi.mock('@/lib/desktop', () => ({
   get isDesktop() {
     return shell.desktop
   },
-  nowPlaying: async () => shell.track,
+  nowPlaying: async () => {
+    if (shell.reject) throw new Error('Command media_now_playing not allowed by ACL')
+    return shell.track
+  },
   mediaControl: (action: string) => shell.control(action),
   onMediaChanged: (handler: (track: NowPlaying | null) => void) => {
     shell.handler = handler
@@ -42,6 +46,7 @@ const song: NowPlaying = {
 describe('NowPlayingWidget', () => {
   beforeEach(() => {
     shell.desktop = true
+    shell.reject = false
     shell.track = null
     shell.handler = null
     shell.control.mockClear()
@@ -60,6 +65,13 @@ describe('NowPlayingWidget', () => {
     act(() => shell.handler?.(song))
     expect(screen.getByText('Song')).not.toBeNull()
     expect(screen.getByText('Band')).not.toBeNull()
+  })
+
+  it('says so when the shell refuses, instead of "Nothing playing"', async () => {
+    shell.reject = true
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<NowPlayingWidget />)
+    expect(await screen.findByText('Couldn’t read what’s playing')).not.toBeNull()
   })
 
   it('pauses through the shell, flipping the button straight away', async () => {
