@@ -142,11 +142,12 @@ function DeadlineTimeline({
 
 export function TimelineWidget() {
   const [cfg] = useWidgetConfig(TIMELINE_CONFIG)
-  const { moduleColor, moduleName } = useOverview()
+  const { moduleColor, moduleName, currentYear } = useOverview()
   const sample = useSampleData()
+  const yearId = currentYear?.id ?? null
   const assignments = useAsync(
-    () => (sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(FETCH_LIMIT)),
-    [],
+    () => (sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(FETCH_LIMIT, yearId)),
+    [yearId],
   )
   return (
     <>

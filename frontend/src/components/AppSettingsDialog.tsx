@@ -1,4 +1,4 @@
-import { CalendarDays, Database, Keyboard, Palette, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { CalendarDays, Database, GraduationCap, Keyboard, Palette, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { CalendarFeedsSettings } from '@/components/CalendarFeedsSettings'
 import { KeybindInput } from '@/components/KeybindInput'
 import { PersonalEventsSettings } from '@/components/PersonalEventsSettings'
 import { SettingsNav } from '@/components/SettingsNav'
+import { YearsSettings } from '@/components/YearsSettings'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -19,11 +20,13 @@ import { updateAppSettings, type AppSettings, type Skin, type TableAlignment, ty
 import { DEFAULT_KEYBINDS, KEYBIND_ACTIONS, type EditorKeybinds } from '@/lib/keybinds'
 import { applyTheme, SKINS } from '@/lib/theme'
 
-type Category = 'appearance' | 'general' | 'keybinds' | 'calendars' | 'ai' | 'data'
+export type SettingsCategory = 'appearance' | 'general' | 'years' | 'keybinds' | 'calendars' | 'ai' | 'data'
+type Category = SettingsCategory
 
 const CATEGORIES: { id: Category; label: string; icon: typeof Palette }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'general', label: 'General', icon: SlidersHorizontal },
+  { id: 'years', label: 'Years', icon: GraduationCap },
   { id: 'keybinds', label: 'Keybinds', icon: Keyboard },
   { id: 'calendars', label: 'Calendars', icon: CalendarDays },
   { id: 'ai', label: 'AI Integration', icon: Sparkles },
@@ -39,6 +42,8 @@ export function AppSettingsDialog({
   onOpenChange,
   onChanged,
   onCalendarChanged,
+  onYearsChanged,
+  initialCategory = 'appearance',
 }: {
   settings: AppSettings
   open: boolean
@@ -47,13 +52,15 @@ export function AppSettingsDialog({
   onChanged: () => void
   /** Personal events changed, so calendars showing busy time should refetch. */
   onCalendarChanged?: () => void
+  /** Years were added, changed, reordered or deleted, so anything showing them should refetch. */
+  onYearsChanged?: () => void
+  /** Where the dialog opens, e.g. Years from the Overview's "Manage years…". */
+  initialCategory?: Category
 }) {
   const navigate = useNavigate()
-  const [category, setCategory] = useState<Category>('appearance')
+  const [category, setCategory] = useState<Category>(initialCategory)
   // Drafts for the fields that commit on save/blur rather than on click. Everything else reads
   // straight from `settings`, which the parent refetches (in place) after each change.
-  const [maxCredits, setMaxCredits] = useState(settings.max_credits !== null ? String(settings.max_credits) : '')
-  const [savingCredits, setSavingCredits] = useState(false)
   const [fontSizeDraft, setFontSizeDraft] = useState(String(settings.note_font_size))
   // Theme mode and skin are applied together, so each click must pair with the latest pick of the
   // other, not the `settings` prop, which lags until the refetch lands (skin-then-mode clicked
@@ -77,21 +84,10 @@ export function AppSettingsDialog({
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      setCategory('appearance')
-      setMaxCredits(settings.max_credits !== null ? String(settings.max_credits) : '')
+      setCategory(initialCategory)
       setFontSizeDraft(String(settings.note_font_size))
       setThemeMode(settings.theme_mode)
       setSkin(settings.skin)
-    }
-  }
-
-  async function handleSaveCredits() {
-    setSavingCredits(true)
-    try {
-      await updateAppSettings({ max_credits: maxCredits ? Number(maxCredits) : null })
-      onChanged()
-    } finally {
-      setSavingCredits(false)
     }
   }
 
@@ -227,26 +223,6 @@ export function AppSettingsDialog({
 
             {category === 'general' && (
               <div className="space-y-1.5">
-                <Label htmlFor="max-credits">Max credits</Label>
-                <Input
-                  id="max-credits"
-                  type="number"
-                  min={0}
-                  value={maxCredits}
-                  onChange={(e) => setMaxCredits(e.target.value)}
-                  placeholder="No limit"
-                  className="max-w-40"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Caps how many module credits you can take on at once. Leave blank for no limit.
-                </p>
-                <Button size="sm" onClick={handleSaveCredits} disabled={savingCredits} className="mt-1">
-                  {savingCredits ? 'Saving…' : 'Save'}
-                </Button>
-              </div>
-            )}
-            {category === 'general' && (
-              <div className="space-y-1.5">
                 <Label>Default module layout</Label>
                 <p className="text-xs text-muted-foreground">
                   {settings.default_module_layout
@@ -299,6 +275,15 @@ export function AppSettingsDialog({
               </div>
             )}
 
+            {category === 'years' && (
+              <YearsSettings
+                currentYearId={settings.current_year_id}
+                onChanged={() => {
+                  onYearsChanged?.()
+                  onChanged()
+                }}
+              />
+            )}
             {category === 'calendars' && (
               <div className="space-y-8">
                 <CalendarFeedsSettings onChanged={() => onCalendarChanged?.()} />

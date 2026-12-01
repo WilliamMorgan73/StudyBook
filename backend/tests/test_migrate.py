@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, text
+from sqlalchemy import Column, Integer, MetaData, Table, inspect, text
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table)
@@ -125,3 +125,70 @@ def test_upgrade_makes_attachment_paths_relative_to_the_upload_folder(data_dir):
     with engine.connect() as connection:
         paths = connection.execute(text("SELECT file_path FROM attachments ORDER BY id")).scalars().all()
     assert paths == ["submodules/1/a.pdf", "submodules/1/b.pdf"]
+
+
+
+def _create_schema_before_years(engine) -> MetaData:
+    """The schema at `e7a3c9d5b2f1`: today's tables minus `years`, `modules.year_id` and
+    `app_settings.current_year_id`, plus `app_settings.max_credits`."""
+    old = MetaData()
+    for table in Base.metadata.sorted_tables:
+        if table.name == "years":
+            continue
+        if table.name in ("modules", "app_settings"):
+            columns = [c._copy() for c in table.columns if c.name not in ("year_id", "current_year_id")]
+            if table.name == "app_settings":
+                columns.append(Column("max_credits", Integer))
+            Table(table.name, old, *columns)
+        else:
+            table.to_metadata(old)
+    old.create_all(engine)
+    config = migrate._alembic_config()
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.stamp(config, "e7a3c9d5b2f1")
+    return old
+
+
+def test_years_migration_puts_every_module_in_year_1_with_the_old_cap_and_loses_nothing(data_dir):
+    """`a1f4c7e9d3b5` adds years without rebuilding `modules` (a rebuild with foreign keys on would
+    cascade-delete everything under a module), so the rows hanging off modules must all survive."""
+    engine = create_sqlite_engine(f"sqlite:///{data_dir / 'studybook.db'}")
+    old = _create_schema_before_years(engine)
+    with engine.begin() as connection:
+        # Through Core, so the columns' Python-side defaults fill in the rest.
+        connection.execute(old.tables["app_settings"].insert().values(id=1, max_credits=120))
+        connection.execute(
+            text("INSERT INTO modules (id, name, color, created_at) VALUES (4, 'A', '#000', '2026-01-01'),"
+                 " (5, 'B', '#000', '2026-01-01')")
+        )
+        connection.execute(
+            text("INSERT INTO submodules (id, module_id, title, content_markdown, created_at, updated_at)"
+                 " VALUES (1, 4, 'Groups', '', '2026-01-01', '2026-01-01')")
+        )
+    counts_before = {t: _count(engine, t) for t in ("modules", "submodules")}
+
+    migrate.ensure_schema(engine)
+
+    assert version(engine) == current_revision()
+    assert {t: _count(engine, t) for t in counts_before} == counts_before
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT id, name, position, credit_cap, weighting FROM years")).all() == [
+            (1, "Year 1", 0, 120, None)
+        ]
+        assert connection.execute(text("SELECT DISTINCT year_id FROM modules")).scalars().all() == [1]
+        assert connection.execute(text("SELECT current_year_id FROM app_settings")).scalar() == 1
+        assert "max_credits" not in {c["name"] for c in inspect(connection).get_columns("app_settings")}
+    # And back down again (a database that got here by upgrading can).
+    config = migrate._alembic_config()
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "e7a3c9d5b2f1")
+    assert {t: _count(engine, t) for t in counts_before} == counts_before
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT max_credits FROM app_settings")).scalar() == 120
+
+
+def _count(engine, table: str) -> int:
+    with engine.connect() as connection:
+        return connection.execute(text(f"SELECT count(*) FROM {table}")).scalar()

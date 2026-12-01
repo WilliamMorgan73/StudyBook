@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { Settings } from 'lucide-react'
 
-import { AppSettingsDialog } from '@/components/AppSettingsDialog'
+import { AppSettingsDialog, type SettingsCategory } from '@/components/AppSettingsDialog'
 import { DashboardGrid } from '@/components/dashboard/DashboardGrid'
 import { DashboardWidget } from '@/components/dashboard/DashboardWidget'
 import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
@@ -15,16 +15,20 @@ import { PageHeader } from '@/components/PageHeader'
 import { ServerOfflineState } from '@/components/ServerOfflineState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getAppSettings, listModules, updateAppSettings } from '@/lib/api'
+import { YearSwitcher } from '@/components/YearSwitcher'
+import { getAppSettings, listModules, listYears, updateAppSettings } from '@/lib/api'
 import { OVERVIEW_BOARD, WIDGETS, type LayoutItem, type WidgetId } from '@/lib/dashboardLayout'
 import { useAsync } from '@/lib/useAsync'
+import { currentYear, modulesInYear } from '@/lib/years'
 
 
 export function Overview() {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>('appearance')
 
   const modules = useAsync(() => listModules(), [])
   const appSettings = useAsync(() => getAppSettings(), [])
+  const years = useAsync(() => listYears(), [])
   const calendar = useOverviewCalendar()
 
   const editor = useLayoutEditor(OVERVIEW_BOARD, appSettings.data?.dashboard_layout ?? null, async (layout) => {
@@ -33,9 +37,24 @@ export function Overview() {
   })
   const { layout, editing } = editor
 
+  const thisYear = currentYear(years.data, appSettings.data)
+
+  function openSettings(category: SettingsCategory) {
+    setSettingsCategory(category)
+    setSettingsOpen(true)
+  }
+
+  async function switchYear(yearId: number) {
+    await updateAppSettings({ current_year_id: yearId })
+    await Promise.all([appSettings.refetch(), modules.refetch()])
+  }
+
   const overview: OverviewData = {
-    modules,
+    modules: modulesInYear(modules, years, thisYear),
+    allModules: modules,
     appSettings: appSettings.data,
+    years: years.data,
+    currentYear: thisYear,
     calendar,
     agendaPlaced: layout.some((item) => item.type === 'agenda'),
     moduleName: (id) => modules.data?.find((m) => m.id === id)?.name ?? 'Unknown module',
@@ -65,6 +84,14 @@ export function Overview() {
           <div className="flex items-center gap-2">
             <Logo />
             <span className="text-lg font-semibold">StudyBook</span>
+            {years.data && years.data.length > 0 && (
+              <YearSwitcher
+                years={years.data}
+                current={thisYear}
+                onSwitch={(id) => void switchYear(id)}
+                onManage={() => openSettings('years')}
+              />
+            )}
           </div>
         }
         right={
@@ -73,7 +100,7 @@ export function Overview() {
             menuLabel="Add to your overview"
             disabled={appSettings.data === null}
           >
-            <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}>
+            <Button variant="ghost" size="sm" onClick={() => openSettings('appearance')}>
               <Settings /> Settings
             </Button>
           </LayoutEditControls>
@@ -86,7 +113,9 @@ export function Overview() {
         ) : appSettings.data === null ? (
           <div className="flex h-full items-center justify-center">
             <ServerOfflineState
-              onRetry={() => Promise.all([appSettings.refetch(), modules.refetch(), calendar.calendar.refetch()])}
+              onRetry={() =>
+                Promise.all([appSettings.refetch(), years.refetch(), modules.refetch(), calendar.calendar.refetch()])
+              }
             />
           </div>
         ) : (
@@ -115,6 +144,8 @@ export function Overview() {
           onOpenChange={setSettingsOpen}
           onChanged={appSettings.refetch}
           onCalendarChanged={calendar.calendar.refetch}
+          onYearsChanged={() => void Promise.all([years.refetch(), modules.refetch()])}
+          initialCategory={settingsCategory}
         />
       )}
     </div>

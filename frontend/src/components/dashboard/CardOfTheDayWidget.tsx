@@ -133,7 +133,8 @@ export function CardOfTheDayWidget() {
 
 export function CardOfTheDaySettings() {
   const [cfg, setCfg] = useWidgetConfig(CARD_OF_THE_DAY_CONFIG)
-  const { modules } = useOverview()
+  // Flashcards come due across every year, so any module's cards can be picked.
+  const { allModules: modules } = useOverview()
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="card-of-the-day-module">Cards from</Label>

@@ -7,6 +7,7 @@ from app.crud.attachments import store_upload
 from app.models.assignment import Assignment
 from app.models.attachment import Attachment
 from app.models.enums import AssignmentKind
+from app.models.module import Module
 from app.models.submodule import Submodule
 from app.models.todo import AssignmentTodo
 from app.schemas.assignment import AssignmentCreate, AssignmentRead, AssignmentUpdate
@@ -54,9 +55,13 @@ def _get_assignment_or_404(db: Session, assignment_id: int) -> Assignment:
 def list_assignments(
     upcoming: bool = False,
     limit: int | None = None,
+    year_id: int | None = None,
     db: Session = Depends(get_db),
 ) -> list[Assignment]:
+    """Every assignment, or (`upcoming`) the unfinished ones soonest first; `year_id` keeps one year's modules'."""
     stmt = select(Assignment)
+    if year_id is not None:
+        stmt = stmt.join(Module, Assignment.module_id == Module.id).where(Module.year_id == year_id)
     if upcoming:
         stmt = stmt.where(Assignment.status.not_in(("graded", "submitted"))).order_by(Assignment.due_at.asc().nulls_last())
     if limit:

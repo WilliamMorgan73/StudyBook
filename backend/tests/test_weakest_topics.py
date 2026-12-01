@@ -12,6 +12,7 @@ import app.models  # registers relationship string refs (the name `app` is rebou
 from app.core.database import Base, create_sqlite_engine, get_db
 from app.main import app
 from app.models import Flashcard, FlashcardReview, Module, Submodule
+from app.models.year import Year
 
 NOW = datetime(2026, 10, 14, 9, 0, tzinfo=UTC).replace(tzinfo=None)
 
@@ -19,7 +20,7 @@ NOW = datetime(2026, 10, 14, 9, 0, tzinfo=UTC).replace(tzinfo=None)
 @pytest.fixture
 def db() -> Iterator[Session]:
     engine = create_sqlite_engine("sqlite://", poolclass=StaticPool)
-    tables = [Module.__table__, Submodule.__table__, Flashcard.__table__, FlashcardReview.__table__]
+    tables = [Year.__table__, Module.__table__, Submodule.__table__, Flashcard.__table__, FlashcardReview.__table__]
     Base.metadata.create_all(engine, tables=tables)
     session = sessionmaker(bind=engine)()
     yield session

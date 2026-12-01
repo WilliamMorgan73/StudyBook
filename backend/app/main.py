@@ -27,6 +27,7 @@ from app.api.routes import (
     submodule_ai,
     submodules,
     undo,
+    years,
 )
 from app.core.config import settings
 from app.core.database import SessionLocal, engine
@@ -77,6 +78,7 @@ def ai_error_handler(_request: Request, exc: AIError) -> JSONResponse:
 
 app.include_router(app_settings.router)
 app.include_router(ai.router)
+app.include_router(years.router)
 app.include_router(modules.router)
 app.include_router(assignments.router)
 app.include_router(submodules.router)

@@ -23,16 +23,18 @@ import { enter, fadeUp, stagger } from '@/lib/motion'
 import { revisionSessionUrl } from '@/lib/revision'
 import { useAsync } from '@/lib/useAsync'
 import { useSampleData } from '@/lib/sampleData'
+import { creditCapOf } from '@/lib/years'
 
 /** Enough to fill a tall widget; it scrolls past that. */
 const UPCOMING_LIMIT = 20
 
 export function UpcomingWidget() {
-  const { moduleName } = useOverview()
+  const { moduleName, currentYear } = useOverview()
   const sample = useSampleData()
+  const yearId = currentYear?.id ?? null
   const assignments = useAsync(
-    () => (sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(UPCOMING_LIMIT)),
-    [],
+    () => (sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(UPCOMING_LIMIT, yearId)),
+    [yearId],
   )
 
   return (
@@ -64,17 +66,19 @@ export function UpcomingWidget() {
 
 /** General to-dos, and each module's own under its name, with a filter. */
 export function TodoWidget() {
-  const { modules } = useOverview()
+  // To-dos aren't tied to a year, so every module's list shows.
+  const { allModules: modules } = useOverview()
   return <QuickTodoList modules={modules.data ?? []} />
 }
 
 /** Module cards in as many columns as the widget's width allows, so a narrow widget is a column. */
 export function ModulesWidget() {
-  const { modules, appSettings } = useOverview()
+  const { modules, years, currentYear } = useOverview()
   const [{ show }] = useWidgetConfig(MODULES_WIDGET_CONFIG)
   const sample = useSampleData()
-  const maxCredits = appSettings?.max_credits ?? null
-  // Completed modules still count towards the credit total.
+  // `modules` is the current year's, where new modules go, so that's the cap with room or not. Completed
+  // modules still count.
+  const maxCredits = currentYear?.credit_cap ?? null
   const usedCredits = (modules.data ?? []).reduce((sum, m) => sum + (m.credits ?? 0), 0)
   const hasCreditRoom = maxCredits === null || usedCredits < maxCredits
   const shown = filterModules(modules.data ?? [], show)
@@ -106,7 +110,7 @@ export function ModulesWidget() {
           <motion.div className={`${columns} px-0.5 pt-1.5 pb-0.5`} variants={stagger()} {...enter}>
             {shown.map((m) => (
               <motion.div key={m.id} variants={fadeUp} whileHover={{ y: -2 }}>
-                <ModuleCard module={m} maxCredits={maxCredits} onCompletedChange={sample ? undefined : modules.refetch} />
+                <ModuleCard module={m} maxCredits={creditCapOf(years, m.year_id)} onCompletedChange={sample ? undefined : modules.refetch} />
               </motion.div>
             ))}
             {shown.length === 0 && !showAddTile && (
@@ -211,7 +215,8 @@ export function RevisionTodayWidget() {
 }
 
 export function FlashcardsDueWidget() {
-  const { modules, moduleColor, moduleName } = useOverview()
+  // Flashcards come due across every year (#101), so this lists every year's modules.
+  const { allModules: modules, moduleColor, moduleName } = useOverview()
   const sample = useSampleData()
   const due = useAsync(() => (sample ? Promise.resolve(sample.dueFlashcards) : listDueFlashcards({})), [])
 

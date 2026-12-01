@@ -93,11 +93,14 @@ export function ModuleBanner({
   config,
   editing,
   onCustomise,
+  otherYear = null,
 }: {
   module: ModuleDetail
   config: BannerConfig
   editing: boolean
   onCustomise: () => void
+  /** The module's year's name when that isn't the current year (#101); null otherwise. */
+  otherYear?: string | null
 }) {
   const compact = config.size === 'compact'
   const details = [module.code, module.term, module.credits !== null ? `${module.credits} credits` : null].filter(Boolean)
@@ -121,6 +124,11 @@ export function ModuleBanner({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <h1 className={`truncate font-semibold ${compact ? 'text-lg' : 'text-2xl'}`}>{module.name}</h1>
+            {otherYear && (
+              <Badge variant="secondary" className="shrink-0" title="This module is in another year">
+                {otherYear}
+              </Badge>
+            )}
             {module.completed_at && (
               <Badge variant="outline" className="shrink-0">
                 {completedLabel(module.completed_at)}

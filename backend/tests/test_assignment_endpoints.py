@@ -16,6 +16,7 @@ from app.main import app
 from app.models import Assignment, AssignmentTodo, Attachment, Module, Submodule
 from app.models.assignment import assignment_submodules
 from app.models.enums import AssignmentStatus
+from app.models.year import Year
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC).replace(tzinfo=None)
 
@@ -24,6 +25,7 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC).replace(tzinfo=None)
 def db() -> Iterator[Session]:
     engine = create_sqlite_engine("sqlite://", poolclass=StaticPool)
     tables = [
+        Year.__table__,
         Module.__table__,
         Submodule.__table__,
         Assignment.__table__,

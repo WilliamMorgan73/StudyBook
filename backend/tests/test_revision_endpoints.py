@@ -26,6 +26,7 @@ from app.models import (
     PersonalEvent,
     RevisionSession,
     Submodule,
+    Year,
 )
 from app.models.assignment import assignment_submodules
 from app.models.enums import AssignmentKind
@@ -44,6 +45,7 @@ EVERY_DAY = list(range(7))
 def db() -> Iterator[Session]:
     engine = create_sqlite_engine("sqlite://", poolclass=StaticPool)
     tables = [
+        Year.__table__,
         Module.__table__,
         Submodule.__table__,
         Assignment.__table__,

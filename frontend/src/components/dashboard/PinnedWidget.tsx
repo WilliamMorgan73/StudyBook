@@ -68,7 +68,8 @@ const KIND_LABEL: Record<PinnedTile['kind'], string> = { module: 'Module', topic
 
 /** Which pinned app items still exist. Only fetches the lists the tiles need. */
 function useExisting(tiles: readonly PinnedTile[]): Existing {
-  const { modules } = useOverview()
+  // A pin to another year's module still exists.
+  const { allModules: modules } = useOverview()
   const sample = useSampleData()
   const needTopics = !sample && tiles.some((t) => t.kind === 'topic')
   const needAssignments = !sample && tiles.some((t) => t.kind === 'assignment')
