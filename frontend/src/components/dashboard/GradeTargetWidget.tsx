@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 
+import { BoundariesEditor } from '@/components/dashboard/BoundariesEditor'
 import { useOverview } from '@/components/dashboard/overviewContext'
 import { useWidgetConfig } from '@/components/dashboard/widgetInstance'
 import { LoadSwap } from '@/components/LoadSwap'
@@ -12,12 +13,11 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { WidgetError } from '@/components/WidgetError'
 import { listAssignments, type Assignment } from '@/lib/api'
 import {
-  classOf,
+  classLabel,
   DEGREE_CLASSES,
   GRADE_TARGET_CONFIG,
   targetLabel,
   targetPercent,
-  type DegreeClass,
   type GradeTargetConfig,
 } from '@/lib/gradeTarget'
 import { moduleStanding, overallOutlook, targetOutlook, type TargetOutlook } from '@/lib/grades'
@@ -26,9 +26,9 @@ import { useAsync } from '@/lib/useAsync'
 
 const pct = (n: number) => `${Math.round(n)}%`
 
-function classLabel(mark: number, cfg: GradeTargetConfig): string {
-  const cls = classOf(mark, cfg.boundaries)
-  return cls ? DEGREE_CLASSES.find((c) => c.id === cls)!.label : 'below a Third'
+function lowerClassLabel(mark: number, cfg: GradeTargetConfig): string {
+  const label = classLabel(mark, cfg.boundaries)
+  return label === 'Below a Third' ? 'below a Third' : label
 }
 
 /** The headline: what the rest of the degree needs, on average, for the target. */
@@ -54,7 +54,7 @@ function Headline({ outlook, cfg }: { outlook: TargetOutlook; cfg: GradeTargetCo
       return (
         <p>
           Everything is graded: <span className="font-semibold tabular-nums">{pct(outlook.achieved)}</span> overall (
-          {classLabel(outlook.achieved, cfg)}).
+          {lowerClassLabel(outlook.achieved, cfg)}).
         </p>
       )
   }
@@ -71,7 +71,7 @@ function OutlookBadge({ outlook, cfg }: { outlook: TargetOutlook; cfg: GradeTarg
     case 'final':
       return (
         <Badge variant="outline">
-          Final {pct(outlook.achieved)} · {classLabel(outlook.achieved, cfg)}
+          Final {pct(outlook.achieved)} · {lowerClassLabel(outlook.achieved, cfg)}
         </Badge>
       )
   }
@@ -147,7 +147,6 @@ export function GradeTargetWidget() {
 export function GradeTargetSettings() {
   const [cfg, setCfg] = useWidgetConfig(GRADE_TARGET_CONFIG)
   const set = (patch: Partial<GradeTargetConfig>) => setCfg(GRADE_TARGET_CONFIG.normalize({ ...cfg, ...patch }))
-  const setBoundary = (cls: DegreeClass, value: string) => set({ boundaries: { ...cfg.boundaries, [cls]: Number(value) } })
 
   return (
     <div className="flex flex-col gap-3">
@@ -181,26 +180,7 @@ export function GradeTargetSettings() {
           <span className="text-muted-foreground">%</span>
         </div>
       )}
-      <div className="flex flex-col gap-1.5">
-        <Label>Class boundaries (%)</Label>
-        <div className="grid grid-cols-4 gap-2">
-          {DEGREE_CLASSES.map((c) => (
-            <div key={c.id} className="flex flex-col gap-1">
-              <Label htmlFor={`boundary-${c.id}`} className="text-xs font-normal text-muted-foreground">
-                {c.label}
-              </Label>
-              <Input
-                id={`boundary-${c.id}`}
-                type="number"
-                min={0}
-                max={100}
-                value={cfg.boundaries[c.id]}
-                onChange={(e) => setBoundary(c.id, e.target.value)}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
+      <BoundariesEditor value={cfg.boundaries} onChange={(boundaries) => set({ boundaries })} />
     </div>
   )
 }
