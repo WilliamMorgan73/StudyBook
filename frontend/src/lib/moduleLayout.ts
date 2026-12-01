@@ -1,7 +1,7 @@
 // The module page's board: its widget registry and default layout, saved per module as
 // `modules.dashboard_layout` (null = MODULE_DEFAULT_LAYOUT). See `lib/dashboardLayout.ts`.
 
-import { CLOCK_WIDGET, normalizeLayout, type Board, type LayoutItem, type WidgetInfo } from '@/lib/dashboardLayout'
+import { CLOCK_WIDGET, NOW_PLAYING_WIDGET, normalizeLayout, type Board, type LayoutItem, type WidgetInfo } from '@/lib/dashboardLayout'
 import { DAY_LIST_CONFIG, DAY_LIST_DEFAULT } from '@/lib/dayList'
 import { TIMELINE_CONFIG } from '@/lib/timeline'
 
@@ -24,6 +24,7 @@ export type ModuleWidgetId =
   | 'timeline'
   | 'weakestTopics'
   | 'activity'
+  | 'nowPlaying'
 
 export const MODULE_WIDGETS: Record<ModuleWidgetId, WidgetInfo> = {
   schedule: {
@@ -124,6 +125,7 @@ export const MODULE_WIDGETS: Record<ModuleWidgetId, WidgetInfo> = {
     defaultW: 6,
     defaultH: 3,
   },
+  nowPlaying: NOW_PLAYING_WIDGET,
 }
 
 /** The page as it was before it was customisable: Schedule on top of three lists. */
