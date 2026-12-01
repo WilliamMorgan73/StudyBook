@@ -44,4 +44,4 @@ def delete_attachment(attachment_id: int, db: Session = Depends(get_db)) -> Dele
     if attachment is None:
         raise HTTPException(404, "Attachment not found")
     # The file is removed once this commits (see app/models/attachment.py); the undo keeps a copy.
-    return DeleteResult(undo_token=delete_with_undo(db, attachment))
+    return DeleteResult(undo_token=delete_with_undo(db, [attachment]))

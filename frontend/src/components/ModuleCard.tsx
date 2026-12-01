@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { CircleCheck, RotateCcw } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { ModuleProgressRing } from '@/components/ModuleProgressRing'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { type ModuleSummary, toNaiveDateTime, updateModule } from '@/lib/api'
-import { completedLabel } from '@/lib/moduleCompletion'
+import type { ModuleSummary } from '@/lib/api'
+import { completedLabel, completionActionLabel, setModuleCompleted } from '@/lib/moduleCompletion'
 
 function formatNextLecture(iso: string | null) {
   if (!iso) return 'No upcoming lectures'
@@ -30,15 +31,17 @@ function creditsLabel(credits: number | null, maxCredits: number | null | undefi
 function CompletedToggle({ module, onChanged }: { module: ModuleSummary; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
   const completed = module.completed_at !== null
-  const label = completed ? 'Reopen module' : 'Mark as completed'
+  const label = completionActionLabel(completed)
 
   async function toggle(e: React.MouseEvent) {
     e.preventDefault()
     e.stopPropagation()
     setBusy(true)
     try {
-      await updateModule(module.id, { completed_at: completed ? null : toNaiveDateTime(new Date()) })
+      await setModuleCompleted(module.id, !completed)
       onChanged()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `Couldn't update “${module.name}”.`)
     } finally {
       setBusy(false)
     }

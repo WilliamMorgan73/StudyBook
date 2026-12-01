@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -72,6 +72,17 @@ def set_lectures_submodules(payload: LecturesSubmodulesUpdate, db: Session = Dep
     return lectures
 
 
+@router.delete("", response_model=DeleteResult)
+def delete_lectures(ids: list[int] = Query(), db: Session = Depends(get_db)) -> DeleteResult:
+    """Deletes several lectures (e.g. a whole series) at once: all or none, with one undo."""
+    lectures = list(db.scalars(select(Lecture).where(Lecture.id.in_(ids))).all())
+    if not ids or len(lectures) != len(set(ids)):
+        raise HTTPException(422, "Unknown lecture")
+    for lecture in lectures:
+        _check_editable(lecture)
+    return DeleteResult(undo_token=delete_with_undo(db, lectures))
+
+
 @router.get("/{lecture_id}", response_model=LectureRead)
 def get_lecture(lecture_id: int, db: Session = Depends(get_db)) -> Lecture:
     lecture = db.get(Lecture, lecture_id)
@@ -104,4 +115,4 @@ def delete_lecture(lecture_id: int, db: Session = Depends(get_db)) -> DeleteResu
     if lecture is None:
         raise HTTPException(404, "Lecture not found")
     _check_editable(lecture)
-    return DeleteResult(undo_token=delete_with_undo(db, lecture))
+    return DeleteResult(undo_token=delete_with_undo(db, [lecture]))

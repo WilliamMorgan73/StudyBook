@@ -1,6 +1,7 @@
 // Completed modules (#135): a module can be marked completed, which labels it and lets each Modules
 // widget list open modules, completed ones, or both.
 
+import { toNaiveDateTime, updateModule } from '@/lib/api'
 import type { WidgetConfigSpec } from '@/lib/dashboardLayout'
 
 export type ModulesShown = 'open' | 'completed' | 'both'
@@ -34,4 +35,14 @@ export function completedLabel(completedAt: string) {
   const date = new Date(completedAt)
   if (Number.isNaN(date.getTime())) return 'Completed'
   return `Completed ${date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`
+}
+
+/** Marks the module completed as of now, or reopens it. */
+export function setModuleCompleted(moduleId: number, completed: boolean) {
+  return updateModule(moduleId, { completed_at: completed ? toNaiveDateTime(new Date()) : null })
+}
+
+/** The toggle's label: what clicking it does to a module that is (or isn't) completed. */
+export function completionActionLabel(completed: boolean) {
+  return completed ? 'Reopen module' : 'Mark as completed'
 }

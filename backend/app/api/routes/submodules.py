@@ -114,7 +114,7 @@ def delete_submodule(submodule_id: int, db: Session = Depends(get_db)) -> Delete
     submodule = db.get(Submodule, submodule_id)
     if submodule is None:
         raise HTTPException(404, "Submodule not found")
-    return DeleteResult(undo_token=delete_with_undo(db, submodule))
+    return DeleteResult(undo_token=delete_with_undo(db, [submodule]))
 
 
 @router.post("/{submodule_id}/attachments", response_model=AttachmentRead, status_code=201)

@@ -107,7 +107,7 @@ def update_assignment(assignment_id: int, payload: AssignmentUpdate, db: Session
 @router.delete("/{assignment_id}", response_model=DeleteResult)
 def delete_assignment(assignment_id: int, db: Session = Depends(get_db)) -> DeleteResult:
     assignment = _get_assignment_or_404(db, assignment_id)
-    return DeleteResult(undo_token=delete_with_undo(db, assignment))
+    return DeleteResult(undo_token=delete_with_undo(db, [assignment]))
 
 
 @router.post("/{assignment_id}/attachments", response_model=AttachmentRead, status_code=201)

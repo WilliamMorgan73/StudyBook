@@ -9,9 +9,8 @@ import { type DeleteResult, undoDelete } from '@/lib/api'
 export const UNDO_TOAST_MS = 8000
 
 /**
- * Runs `del` and offers to undo it. `del` may delete several things (a lecture series is one delete
- * per lecture); Undo puts them all back, newest first. `onUndone` runs once everything is back, e.g. to
- * refetch or to go back to the restored page. A failed delete throws, with nothing to undo.
+ * Runs `del` and offers to undo it. `onUndone` runs once everything is back, e.g. to refetch or to go
+ * back to the restored page. A failed delete throws, with nothing to undo.
  */
 export async function deleteWithUndo({
   label,
@@ -20,23 +19,22 @@ export async function deleteWithUndo({
 }: {
   /** "Linear Algebra", shown as `Deleted "Linear Algebra"`. */
   label: string
-  del: () => Promise<DeleteResult | DeleteResult[]>
+  del: () => Promise<DeleteResult>
   onUndone?: () => void
 }): Promise<void> {
-  const result = await del()
-  const tokens = (Array.isArray(result) ? result : [result]).map((r) => r.undo_token)
+  const { undo_token } = await del()
   toast(`Deleted “${label}”`, {
     duration: UNDO_TOAST_MS,
     action: {
       label: 'Undo',
-      onClick: () => void undo(tokens, label, onUndone),
+      onClick: () => void undo(undo_token, label, onUndone),
     },
   })
 }
 
-async function undo(tokens: string[], label: string, onUndone?: () => void) {
+async function undo(token: string, label: string, onUndone?: () => void) {
   try {
-    for (const token of [...tokens].reverse()) await undoDelete(token)
+    await undoDelete(token)
     toast.success(`Restored “${label}”`)
     onUndone?.()
   } catch (err) {

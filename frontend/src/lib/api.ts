@@ -738,8 +738,10 @@ export function setLecturesSubmodules(lectureIds: number[], submoduleIds: number
   })
 }
 
-export function deleteLecture(id: number) {
-  return request<DeleteResult>(`/lectures/${id}`, { method: 'DELETE' })
+/** Deletes several lectures (e.g. a series) at once: all or none, with one undo. */
+export function deleteLectures(ids: number[]) {
+  const query = new URLSearchParams(ids.map((id) => ['ids', String(id)]))
+  return request<DeleteResult>(`/lectures?${query}`, { method: 'DELETE' })
 }
 
 /** Flashcard reviews per local day ("YYYY-MM-DD" → count; days with none are left out). */
