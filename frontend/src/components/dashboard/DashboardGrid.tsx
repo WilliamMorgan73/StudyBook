@@ -14,6 +14,7 @@ import 'react-grid-layout/css/styles.css'
 
 import { DRAG_GRIP_ATTRIBUTE, DRAG_HANDLE_CLASS } from '@/components/dashboard/DashboardWidget'
 import { TileControlsContext, type TileControls } from '@/components/dashboard/tileControls'
+import { DURATION, nudge, playTileMotion, REFUSE, SETTLE } from '@/components/dashboard/tileMotion'
 import { WidgetInstanceContext } from '@/components/dashboard/widgetInstance'
 import {
   DASHBOARD_COLUMNS,
@@ -179,6 +180,8 @@ export function DashboardGrid<Id extends string>({
   // The widget being dragged, the one a drop would swap it with, and whether that swap fits: the
   // target is outlined, and the dragged widget (always in view) says when it won't fit.
   const [swapHint, setSwapHint] = useState<{ id: string; target: string; fits: boolean } | null>(null)
+  // Each widget's `.tile-motion` wrapper, for the drag's one-off animations (`tileMotion.ts`).
+  const tileRefs = useRef(new Map<string, HTMLDivElement>())
   const stacked = mounted && width < STACK_BELOW
   // Entrance order follows reading order, whichever way the widgets are laid out.
   const order = stackedOrder(layout)
@@ -199,11 +202,20 @@ export function DashboardGrid<Id extends string>({
     const swapped = target ? swapTiles(drag.start, drag.id, target) : null
     drag.swapped = swapped && withPositions(drag.start, swapped)
     setSwapHint(target ? { id: drag.id, target, fits: swapped !== null } : null)
+    // The tile sliding aside to make room wobbles as it lands; a refused drop shakes its head.
+    if (target && swapped) {
+      const tile = tileRefs.current.get(target)
+      playTileMotion(tile, nudge(tile?.offsetWidth ?? 0), DURATION.nudge)
+    }
+    else if (target) playTileMotion(tileRefs.current.get(drag.id), REFUSE, DURATION.refuse)
   }
 
   function endDrag() {
+    const dropped = dragRef.current?.id
     dragRef.current = null
     setSwapHint(null)
+    // Down from the lift with a small overshoot.
+    if (dropped) playTileMotion(tileRefs.current.get(dropped), SETTLE, DURATION.settle)
   }
 
   // What the keyboard and the "Swap with…" menu did, for screen readers.
@@ -326,16 +338,25 @@ export function DashboardGrid<Id extends string>({
                     key={item.i}
                     className={target ? `rounded-xl ring-2 ${swapHint.fits ? 'ring-primary' : 'ring-destructive'}` : undefined}
                   >
-                    <TileControlsContext.Provider value={editing ? controlsFor(item.i) : null}>
-                      {renderInstance(item, order.indexOf(item))}
-                    </TileControlsContext.Provider>
-                    {wontFit && (
-                      <div className="pointer-events-none absolute inset-0 grid place-items-center">
-                        <span className="rounded-full bg-destructive px-3 py-1 text-xs font-medium text-white shadow">
-                          Won’t fit
-                        </span>
-                      </div>
-                    )}
+                    {/* Lifts while dragged (index.css) and carries the drag's one-off animations. */}
+                    <div
+                      className="tile-motion relative h-full"
+                      ref={(el) => {
+                        if (el) tileRefs.current.set(item.i, el)
+                        else tileRefs.current.delete(item.i)
+                      }}
+                    >
+                      <TileControlsContext.Provider value={editing ? controlsFor(item.i) : null}>
+                        {renderInstance(item, order.indexOf(item))}
+                      </TileControlsContext.Provider>
+                      {wontFit && (
+                        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+                          <span className="rounded-full bg-destructive px-3 py-1 text-xs font-medium text-white shadow">
+                            Won’t fit
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )
               })}
