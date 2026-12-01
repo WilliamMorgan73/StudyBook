@@ -15,6 +15,7 @@ import {
 } from '@/components/dashboard/ListWidgets'
 import { NowPlayingWidget } from '@/components/dashboard/NowPlayingWidget'
 import { NowWidget } from '@/components/dashboard/NowWidget'
+import { PredictedClassSettings, PredictedClassWidget } from '@/components/dashboard/PredictedClassWidget'
 import { PinnedSettings, PinnedWidget } from '@/components/dashboard/PinnedWidget'
 import { ProgressWidget } from '@/components/dashboard/ProgressWidget'
 import { TimelineSettings, TimelineWidget } from '@/components/dashboard/TimelineWidget'
@@ -53,4 +54,5 @@ export const OVERVIEW_WIDGET_CONTENT: Record<WidgetId, WidgetContent> = {
   // The ring sizes itself to the widget, like Progress.
   degreeProgress: { body: <DegreeProgressWidget />, scroll: false },
   years: { body: <YearsWidget /> },
+  predictedClass: { body: <PredictedClassWidget />, settings: <PredictedClassSettings /> },
 }
