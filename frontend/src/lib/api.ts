@@ -1097,3 +1097,32 @@ export function getSavedBackups() {
 export function restoreSavedBackup(name: string) {
   return request<RestoreResult>(`/backup/saved/${encodeURIComponent(name)}/restore`, { method: 'POST' })
 }
+
+// --- Search (the command palette, #119) ---
+
+/** A stretch of note text around a match, with the matched words' [start, end) offsets. */
+export interface SearchSnippet {
+  text: string
+  highlights: [number, number][]
+}
+
+interface SearchHitInModule {
+  id: number
+  module_id: number
+  module_name: string
+  module_color: string
+  /** Set when the match is in the body (note text, card back) rather than the title. */
+  snippet: SearchSnippet | null
+}
+
+export interface SearchResults {
+  modules: { id: number; name: string; code: string | null; color: string }[]
+  topics: (SearchHitInModule & { title: string })[]
+  assignments: (SearchHitInModule & { title: string; kind: AssignmentKind })[]
+  flashcards: (SearchHitInModule & { front: string; submodule_id: number | null })[]
+}
+
+/** Modules, topics, assignments and cards with every word of `q` in their title or text. */
+export function search(q: string, signal?: AbortSignal) {
+  return request<SearchResults>(`/search?${new URLSearchParams({ q })}`, { signal })
+}

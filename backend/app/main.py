@@ -23,6 +23,7 @@ from app.api.routes import (
     quick_note,
     quick_todos,
     revision,
+    search,
     stats,
     submodule_ai,
     submodules,
@@ -93,6 +94,7 @@ app.include_router(revision.router)
 app.include_router(quick_todos.router)
 app.include_router(quick_note.router)
 app.include_router(backup.router)
+app.include_router(search.router)
 app.include_router(stats.router)
 app.include_router(undo.router)
 

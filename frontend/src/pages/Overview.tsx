@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Settings } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { AppSettingsDialog, type SettingsCategory } from '@/components/AppSettingsDialog'
 import { DashboardGrid } from '@/components/dashboard/DashboardGrid'
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { YearSwitcher } from '@/components/YearSwitcher'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
+import { onSettingsRequest, wantsSettings } from '@/lib/commandPalette'
 import { getAppSettings, listModules, listYears, updateAppSettings } from '@/lib/api'
 import { OVERVIEW_BOARD, WIDGETS, type LayoutItem, type WidgetId } from '@/lib/dashboardLayout'
 import { useAsync } from '@/lib/useAsync'
@@ -25,8 +27,24 @@ import { currentYear, modulesInYear } from '@/lib/years'
 
 
 export function Overview() {
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>('appearance')
+  const location = useLocation()
+  const navigate = useNavigate()
+  // The command palette's "Open settings" from another page lands here with this state.
+  const [settingsOpen, setSettingsOpen] = useState(() => wantsSettings(location.state))
+  // Clear it, so Back or a reload doesn't open Settings again.
+  useEffect(() => {
+    if (wantsSettings(location.state)) navigate('.', { replace: true, state: null })
+  }, [location.state, navigate])
+  // From the palette while already here.
+  useEffect(
+    () =>
+      onSettingsRequest(() => {
+        setSettingsCategory('appearance')
+        setSettingsOpen(true)
+      }),
+    [],
+  )
 
   const modules = useAsync(() => listModules(), [])
   const appSettings = useAsync(() => getAppSettings(), [])

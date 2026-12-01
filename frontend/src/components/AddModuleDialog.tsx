@@ -19,11 +19,21 @@ import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 export function AddModuleDialog({
   onCreated,
   trigger,
+  defaultOpen = false,
+  onOpenChange,
 }: {
   onCreated: (module: ModuleSummary) => void
-  trigger?: ReactNode
+  /** What opens the dialog; null for none (opened with `defaultOpen` instead, e.g. from the command palette). */
+  trigger?: ReactNode | null
+  defaultOpen?: boolean
+  /** Every open and close, including the close after a module is created. */
+  onOpenChange?: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOwnOpen] = useState(defaultOpen)
+  function setOpen(next: boolean) {
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [term, setTerm] = useState('')
@@ -78,7 +88,7 @@ export function AddModuleDialog({
         if (!next) reset()
       }}
     >
-      <DialogTrigger asChild>{trigger ?? <Button>Add module</Button>}</DialogTrigger>
+      {trigger !== null && <DialogTrigger asChild>{trigger ?? <Button>Add module</Button>}</DialogTrigger>}
       <DialogContent>
         <form onSubmit={handleSubmit} className="contents">
           <DialogHeader>
