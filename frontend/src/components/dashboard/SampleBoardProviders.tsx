@@ -11,7 +11,7 @@ function loaded<T>(data: T): AsyncState<T> {
   return { data, error: null, loading: false, refetch: async () => {} }
 }
 
-const noop = async () => {}
+const noop = async (..._args: unknown[]) => {}
 
 function useSample(accent: string): SampleData {
   return useMemo(() => buildSampleData(new Date(), accent), [accent])
@@ -91,9 +91,10 @@ function SampleOverviewData({
     modules: loaded(sample.modules),
     allModules: loaded(sample.modules),
     appSettings: settings,
-    // No years, so no credit cap: it would hide the sample's "Add module" tile.
-    years: null,
-    currentYear: null,
+    // The sample years have no credit cap, which would hide the sample's "Add module" tile.
+    years: sample.years,
+    currentYear: sample.years.find((y) => y.id === sample.currentYearId) ?? null,
+    switchYear: noop,
     calendar,
     agendaPlaced,
     moduleName: (id) => sample.modules.find((m) => m.id === id)?.name ?? 'Unknown module',

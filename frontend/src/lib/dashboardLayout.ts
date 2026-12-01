@@ -47,6 +47,8 @@ export type WidgetId =
   | 'weakestTopics'
   | 'activity'
   | 'nowPlaying'
+  | 'degreeProgress'
+  | 'years'
 
 /** A widget's place on the grid. `i` is the instance id, unique on its board. */
 export interface Tile {
@@ -244,6 +246,22 @@ export const WIDGETS: Record<WidgetId, WidgetInfo> = {
     defaultW: 6,
     defaultH: 3,
   },  nowPlaying: NOW_PLAYING_WIDGET,
+  degreeProgress: {
+    title: 'Degree progress',
+    description: 'Your whole degree, by your weighted years',
+    minW: 3,
+    minH: 4,
+    defaultW: 4,
+    defaultH: 6,
+  },
+  years: {
+    title: 'Years',
+    description: 'Each year’s weighting, credits and progress; click one to switch to it',
+    minW: 3,
+    minH: 3,
+    defaultW: 6,
+    defaultH: 4,
+  },
 }
 
 export const WIDGET_IDS = Object.keys(WIDGETS) as WidgetId[]

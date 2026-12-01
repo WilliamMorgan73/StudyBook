@@ -57,6 +57,7 @@ export function Overview() {
     appSettings: appSettings.data,
     years: years.data,
     currentYear: thisYear,
+    switchYear,
     calendar,
     agendaPlaced: layout.some((item) => item.type === 'agenda'),
     moduleName: (id) => modules.data?.find((m) => m.id === id)?.name ?? 'Unknown module',

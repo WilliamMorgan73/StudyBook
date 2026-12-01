@@ -15,6 +15,8 @@ export interface OverviewData {
   years: Year[] | null
   /** See `lib/years.ts::currentYear`. */
   currentYear: Year | null
+  /** Makes another year current, as the header's year switcher does. */
+  switchYear: (yearId: number) => Promise<void>
   calendar: OverviewCalendar
   /** The Day agenda widget is on the dashboard, so the Calendar widget leaves its day list out. */
   agendaPlaced: boolean
