@@ -8,6 +8,7 @@ import { DashboardWidget } from '@/components/dashboard/DashboardWidget'
 import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
 import { ModuleContext, type ModuleData } from '@/components/dashboard/moduleContext'
 import { MODULE_WIDGET_CONTENT } from '@/components/dashboard/moduleWidgetContent'
+import { ModuleWidgetPreview } from '@/components/dashboard/WidgetPreview'
 import { useLayoutEditor } from '@/components/dashboard/useLayoutEditor'
 import { selectedDayLabel } from '@/components/dashboard/useOverviewCalendar'
 import { ErrorState } from '@/components/ErrorState'
@@ -197,6 +198,7 @@ function ModuleView({ id }: { id: number }) {
           <LayoutEditControls
             editor={editor}
             menuLabel="Add to this module"
+            renderPreview={(type) => <ModuleWidgetPreview type={type} accent={module.color} />}
             editingActions={
               <Button
                 variant="ghost"

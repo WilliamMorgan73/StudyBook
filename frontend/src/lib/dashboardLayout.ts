@@ -463,6 +463,20 @@ export function widgetHeight(h: number): number {
   return h * DASHBOARD_ROW_HEIGHT + (h - 1) * DASHBOARD_MARGIN
 }
 
+/** Width of the board a widget preview pretends to sit on, in px (a typical laptop window's board). */
+export const PREVIEW_BOARD_WIDTH = 1200
+
+/** A widget's size in px at `w` × `h` cells on a PREVIEW_BOARD_WIDTH board with standard rows. */
+export function widgetPixelSize(w: number, h: number): { width: number; height: number } {
+  const column = (PREVIEW_BOARD_WIDTH - (DASHBOARD_COLUMNS + 1) * DASHBOARD_MARGIN) / DASHBOARD_COLUMNS
+  return { width: Math.round(w * column + (w - 1) * DASHBOARD_MARGIN), height: widgetHeight(h) }
+}
+
+/** The scale (at most 1) that fits a `size` box inside a `pane` box. */
+export function fitScale(size: { width: number; height: number }, pane: { width: number; height: number }): number {
+  return Math.min(1, pane.width / size.width, pane.height / size.height)
+}
+
 /**
  * The whole-pixel row height that makes the board fill `height` px (padding and gaps included)
  * without overflowing it, never below DASHBOARD_MIN_ROW_HEIGHT.
