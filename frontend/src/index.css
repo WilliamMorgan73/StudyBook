@@ -288,6 +288,27 @@
   opacity: 0.12;
   border-radius: var(--radius-xl);
 }
+/* The widget being dragged lifts: a little larger, tilted, on a deeper shadow. The one-off nudge,
+   refuse and settle animations are played from DashboardGrid (components/dashboard/tileMotion.ts).
+   Individual scale/rotate properties, so they don't fight the grid item's own transform. */
+.dashboard-grid .tile-motion {
+  border-radius: var(--radius-xl);
+  transition: scale 160ms ease-out, rotate 160ms ease-out, box-shadow 160ms ease-out;
+}
+.dashboard-grid .react-grid-item.react-draggable-dragging > .tile-motion {
+  scale: 1.025;
+  rotate: 0.6deg;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.28);
+}
+.dark .dashboard-grid .react-grid-item.react-draggable-dragging > .tile-motion {
+  box-shadow: 0 18px 44px -10px rgb(0 0 0 / 0.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-grid .react-grid-item.react-draggable-dragging > .tile-motion {
+    scale: none;
+    rotate: none;
+  }
+}
 /* Resize handles on every edge and corner. Each straddles the widget's edge, 8px in and 8px out
    (half the gap between widgets), and the library's rotated corner marks give way to a grip in the
    middle of each edge, always shown while editing and highlighted under the pointer. */
