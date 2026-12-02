@@ -2,7 +2,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook as render, type RenderHookOptions } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { queryClient, useApiQuery, withSample } from './queries'
 
@@ -160,6 +160,10 @@ describe('useApiQuery', () => {
   })
 
   it('refetches with the latest fetcher', async () => {
+    // Both fetches stamped in the same millisecond (`dataUpdatedAt`), as happens when they're instant: refetch must
+    // still wait until the new data is on screen.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
+    onTestFinished(() => now.mockRestore())
     const { result, rerender } = renderHook(({ value }) => useApiQuery(['t'], () => Promise.resolve(value)), {
       initialProps: { value: 'a' },
     })

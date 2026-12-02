@@ -120,19 +120,33 @@ function useAsyncState<T>(
 
   // `refetch` resolves once its result is on screen, not just in the cache (which delivers to React a tick later),
   // so a caller can rely on the new data, e.g. an upload's embed showing straight away. Waiters are released by the
-  // render that shows a result at least as new as theirs.
-  const shown = useRef({ dataUpdatedAt: query.dataUpdatedAt, errorUpdatedAt: query.errorUpdatedAt, mounted: true })
-  const waiters = useRef<{ dataUpdatedAt: number; errorUpdatedAt: number; release: () => void }[]>([])
+  // render that shows their result, or a newer one. Their data is matched by identity, not only `dataUpdatedAt`:
+  // that's in milliseconds, so a refetch landing in the same millisecond as the data on screen would look shown
+  // already.
+  type Shown = { data: unknown; dataUpdatedAt: number; errorUpdateCount: number; mounted: boolean }
+  const shown = useRef<Shown>({
+    data: query.data,
+    dataUpdatedAt: query.dataUpdatedAt,
+    errorUpdateCount: query.errorUpdateCount,
+    mounted: true,
+  })
+  const waiters = useRef<{ data: unknown; dataUpdatedAt: number; errorUpdateCount: number; release: () => void }[]>([])
   const releaseShown = useCallback(() => {
-    const { dataUpdatedAt, errorUpdatedAt, mounted } = shown.current
+    const { data, dataUpdatedAt, errorUpdateCount, mounted } = shown.current
     waiters.current = waiters.current.filter((w) => {
-      const ready = !mounted || (dataUpdatedAt >= w.dataUpdatedAt && errorUpdatedAt >= w.errorUpdatedAt)
+      const dataShown = data === w.data || dataUpdatedAt > w.dataUpdatedAt
+      const ready = !mounted || (dataShown && errorUpdateCount >= w.errorUpdateCount)
       if (ready) w.release()
       return !ready
     })
   }, [])
   useEffect(() => {
-    shown.current = { ...shown.current, dataUpdatedAt: query.dataUpdatedAt, errorUpdatedAt: query.errorUpdatedAt }
+    shown.current = {
+      ...shown.current,
+      data: query.data,
+      dataUpdatedAt: query.dataUpdatedAt,
+      errorUpdateCount: query.errorUpdateCount,
+    }
     releaseShown()
   })
   useEffect(() => {
@@ -147,7 +161,12 @@ function useAsyncState<T>(
   const refetch = useCallback(async () => {
     const result = await run()
     await new Promise<void>((release) => {
-      waiters.current.push({ dataUpdatedAt: result.dataUpdatedAt, errorUpdatedAt: result.errorUpdatedAt, release })
+      waiters.current.push({
+        data: result.data,
+        dataUpdatedAt: result.dataUpdatedAt,
+        errorUpdateCount: result.errorUpdateCount,
+        release,
+      })
       releaseShown()
     })
   }, [run, releaseShown])
