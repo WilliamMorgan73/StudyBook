@@ -19,7 +19,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   deleteSubmodule,
-  getAppSettings,
   getModule,
   getSubmodule,
   isNotFound,
@@ -32,6 +31,7 @@ import {
 } from '@/lib/api'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
 import { deleteWithUndo } from '@/lib/undoToast'
+import { useAppSettings } from '@/lib/queries'
 import { useAsync } from '@/lib/useAsync'
 
 export function SubmodulePage() {
@@ -39,7 +39,7 @@ export function SubmodulePage() {
   const id = Number(submoduleId)
   const { data: module, refetch: refetchModule } = useAsync(() => getModule(Number(moduleId)), [moduleId])
   const { data: submodule, error, loading, refetch: refetchSubmodule } = useAsync(() => getSubmodule(id), [id])
-  const { data: appSettings, refetch: refetchAppSettings } = useAsync(() => getAppSettings(), [])
+  const { data: appSettings, refetch: refetchAppSettings } = useAppSettings()
 
   if (loading) {
     return (

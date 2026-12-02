@@ -20,9 +20,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { YearSwitcher } from '@/components/YearSwitcher'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 import { onSettingsRequest, wantsSettings } from '@/lib/commandPalette'
-import { getAppSettings, listModules, listYears, updateAppSettings } from '@/lib/api'
 import { OVERVIEW_BOARD, WIDGETS, type LayoutItem, type WidgetId } from '@/lib/dashboardLayout'
-import { useAsync } from '@/lib/useAsync'
+import { saveAppSettings, useAppSettings, useModules, useYears } from '@/lib/queries'
 import { currentYear, modulesInYear } from '@/lib/years'
 
 
@@ -46,14 +45,13 @@ export function Overview() {
     [],
   )
 
-  const modules = useAsync(() => listModules(), [])
-  const appSettings = useAsync(() => getAppSettings(), [])
-  const years = useAsync(() => listYears(), [])
+  const modules = useModules()
+  const appSettings = useAppSettings()
+  const years = useYears()
   const calendar = useOverviewCalendar()
 
   const editor = useLayoutEditor(OVERVIEW_BOARD, appSettings.data?.dashboard_layout ?? null, async (layout) => {
-    await updateAppSettings({ dashboard_layout: layout })
-    await appSettings.refetch()
+    await saveAppSettings({ dashboard_layout: layout })
   })
   const { layout, editing } = editor
 
@@ -65,8 +63,7 @@ export function Overview() {
   }
 
   async function switchYear(yearId: number) {
-    await updateAppSettings({ current_year_id: yearId })
-    await Promise.all([appSettings.refetch(), modules.refetch()])
+    await saveAppSettings({ current_year_id: yearId })
   }
 
   const overview: OverviewData = {
@@ -170,9 +167,7 @@ export function Overview() {
           settings={appSettings.data}
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
-          onChanged={appSettings.refetch}
           onCalendarChanged={calendar.calendar.refetch}
-          onYearsChanged={() => void Promise.all([years.refetch(), modules.refetch()])}
           initialCategory={settingsCategory}
         />
       )}

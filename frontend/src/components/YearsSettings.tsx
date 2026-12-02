@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WidgetError } from '@/components/WidgetError'
-import { createYear, deleteYear, listYears, reorderYears, updateYear, type Year, type YearInput } from '@/lib/api'
+import { createYear, deleteYear, reorderYears, updateYear, type Year, type YearInput } from '@/lib/api'
+import { invalidateYears, useYears } from '@/lib/queries'
 import { deleteWithUndo } from '@/lib/undoToast'
-import { useAsync } from '@/lib/useAsync'
 import { currentYear } from '@/lib/years'
 
 /** "" → null (cleared), else the number; NaN stays NaN so the caller can refuse it. */
@@ -103,15 +103,13 @@ function YearRow({
 }
 
 /** Settings → Years (#101): name, weighting and credit cap per year, their order, and adding or deleting them. */
-export function YearsSettings({ currentYearId, onChanged }: { currentYearId: number | null; onChanged: () => void }) {
-  const { data: years, loading, error, refetch: refetchYears } = useAsync(() => listYears(), [])
+export function YearsSettings({ currentYearId }: { currentYearId: number | null }) {
+  const { data: years, loading, error } = useYears()
   const current = currentYear(years, { current_year_id: currentYearId })
   const totalWeighting = (years ?? []).reduce((sum, y) => sum + (y.weighting ?? 0), 0)
 
-  async function refetch() {
-    await refetchYears()
-    onChanged()
-  }
+  /** Every reader of years (and what changes with them) refetches, this list included. */
+  const refetch = invalidateYears
 
   /** Runs a change; a refusal (e.g. weightings over 100%) shows its message and is rethrown so drafts reset. */
   async function attempt(action: () => Promise<unknown>) {

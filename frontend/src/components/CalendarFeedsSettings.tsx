@@ -15,7 +15,6 @@ import {
   deleteCalendarFeed,
   listCalendarFeeds,
   listFeedSeries,
-  listModules,
   refreshCalendarFeed,
   replaceCalendarFeedFile,
   setFeedLinks,
@@ -26,6 +25,7 @@ import {
 } from '@/lib/api'
 import { formatSyncedAgo } from '@/lib/calendarFeeds'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
+import { invalidateModules, useModules } from '@/lib/queries'
 import { useAsync } from '@/lib/useAsync'
 
 const ICS_ACCEPT = '.ics,text/calendar'
@@ -176,7 +176,7 @@ function CalendarFeedForm({
 /** Map each event series (by title) to a module, whose lectures its events become, or leave it as busy time. */
 function FeedLinksPanel({ feed, onSaved, onCancel }: { feed: CalendarFeed; onSaved: () => void; onCancel: () => void }) {
   const series = useAsync(() => listFeedSeries(feed.id), [feed.id])
-  const modules = useAsync(() => listModules(), [])
+  const modules = useModules()
   const [choices, setChoices] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -201,6 +201,8 @@ function FeedLinksPanel({ feed, onSaved, onCancel }: { feed: CalendarFeed; onSav
           return { title: s.title, module_id: choice === NOT_LINKED ? null : Number(choice) }
         }),
       )
+      // Linked series become lectures, which modules show as their next lecture.
+      void invalidateModules()
       onSaved()
     } catch (err) {
       setError(errorMessage(err, 'Could not save the links.'))

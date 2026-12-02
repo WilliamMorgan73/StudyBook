@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, getAssignment, type Assignment, type ModuleRead } from '@/lib/api'
+import { renderWithQuery } from '@/test/renderWithQuery'
 
 import { AssignmentPage } from './AssignmentPage'
 
@@ -38,7 +39,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 afterEach(cleanup)
 
 function renderPage() {
-  render(
+  renderWithQuery(
     <MemoryRouter initialEntries={['/modules/3/assignments/7']}>
       <Routes>
         <Route path="/modules/:moduleId/assignments/:assignmentId" element={<AssignmentPage />} />

@@ -10,14 +10,13 @@ import { SubmodulePage } from '@/pages/SubmodulePage'
 import { CommandPalette } from '@/components/CommandPalette'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Toaster } from '@/components/ui/sonner'
-import { getAppSettings } from '@/lib/api'
-import { useAsync } from '@/lib/useAsync'
+import { useAppSettings } from '@/lib/queries'
 import { useApplyTheme } from '@/lib/theme'
 
 function App() {
   useApplyTheme()
   const location = useLocation()
-  const settings = useAsync(() => getAppSettings(), [])
+  const settings = useAppSettings()
 
   // Hold the first paint until we know whether this is a first run, so a new install doesn't
   // flash an empty Overview before the redirect. If settings can't load, carry on as normal.
@@ -41,7 +40,7 @@ function App() {
         >
           <Routes location={location}>
             <Route path="/" element={<Overview />} />
-            <Route path="/setup" element={<SetupPage onFinished={settings.refetch} />} />
+            <Route path="/setup" element={<SetupPage />} />
             <Route path="/modules/:moduleId" element={<ModulePage />} />
             <Route path="/modules/:moduleId/assignments/:assignmentId" element={<AssignmentPage />} />
             <Route path="/modules/:moduleId/submodules/:submoduleId" element={<SubmodulePage />} />

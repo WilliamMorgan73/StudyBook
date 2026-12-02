@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { deleteYear, reorderYears, updateYear, type Year } from '@/lib/api'
+import { deleteYear, listYears, reorderYears, updateYear, type Year } from '@/lib/api'
+import { renderWithQuery } from '@/test/renderWithQuery'
 
 import { YearsSettings } from './YearsSettings'
 
@@ -37,7 +38,7 @@ describe('YearsSettings', () => {
   afterEach(() => cleanup())
 
   it('lists the years in order, marks the current one and totals the weightings', async () => {
-    render(<YearsSettings currentYearId={2} onChanged={() => {}} />)
+    renderWithQuery(<YearsSettings currentYearId={2} />)
 
     const names = await screen.findAllByRole('textbox', { name: 'Year name' })
     expect(names.map((input) => (input as HTMLInputElement).value)).toEqual(['Year 1', 'Year 2', 'Year 3'])
@@ -46,18 +47,18 @@ describe('YearsSettings', () => {
   })
 
   it('moves a year down by sending the whole new order', async () => {
-    const onChanged = vi.fn()
-    render(<YearsSettings currentYearId={1} onChanged={onChanged} />)
+    renderWithQuery(<YearsSettings currentYearId={1} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Move Year 1 down' }))
 
     await waitFor(() => expect(reorderYears).toHaveBeenCalledWith([2, 1, 3]))
-    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    // The shared years query refetches after the save.
+    await waitFor(() => expect(listYears).toHaveBeenCalledTimes(2))
     expect((screen.getByRole('button', { name: 'Move Year 1 up' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('saves a cleared weighting as null on blur', async () => {
-    render(<YearsSettings currentYearId={1} onChanged={() => {}} />)
+    renderWithQuery(<YearsSettings currentYearId={1} />)
     const weighting = await screen.findByRole('spinbutton', { name: 'Year 2 weighting (%)' })
 
     fireEvent.change(weighting, { target: { value: '' } })
@@ -67,7 +68,7 @@ describe('YearsSettings', () => {
   })
 
   it('shows why a delete was refused', async () => {
-    render(<YearsSettings currentYearId={1} onChanged={() => {}} />)
+    renderWithQuery(<YearsSettings currentYearId={1} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Year 2' }))
 
