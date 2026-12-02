@@ -1,7 +1,8 @@
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
+from app.schemas.base import ApiModel
 from app.schemas.dashboard_layout import DashboardLayout
 from app.services.ai import resolve_api_key
 from app.services.ai_models import (
@@ -19,7 +20,7 @@ Skin = Literal["default", "slate", "sepia"]
 TableAlignment = Literal["left", "center"]
 
 
-class AppSettingsRead(BaseModel):
+class AppSettingsRead(ApiModel):
     """Never carries the API keys; build it with `from_row`, which reports `has_*_api_key`,
     `ai_provider` and `ai_enabled` instead."""
 
@@ -64,7 +65,7 @@ class AppSettingsRead(BaseModel):
         return read
 
 
-class AppSettingsUpdate(BaseModel):
+class AppSettingsUpdate(ApiModel):
     # Must name an existing year; null is ignored.
     current_year_id: int | None = None
     theme_mode: ThemeMode | None = None
@@ -104,13 +105,13 @@ class AppSettingsUpdate(BaseModel):
         return value
 
 
-class AIModelRead(BaseModel):
+class AIModelRead(ApiModel):
     id: str
     label: str
     description: str
     provider: AIProvider
 
 
-class AIConnectionResult(BaseModel):
+class AIConnectionResult(ApiModel):
     ok: bool
     model: str

@@ -7,6 +7,7 @@ import type {
   FlashcardDue,
   Lecture,
   ModuleDetail,
+  ModuleRead,
   ModuleSummary,
   QuickNote,
   QuickTodo,
@@ -61,9 +62,10 @@ export function buildSampleData(now: Date, accent: string): SampleData {
   const monday = (today.getDay() + 6) % 7
 
   const MODULE_ID = 9001
-  const others = [
-    { id: 9002, name: 'Computer Networks', code: 'COMP2021', color: accent === '#0ea5e9' ? '#14b8a6' : '#0ea5e9' },
-    { id: 9003, name: 'Databases', code: 'COMP2041', color: accent === '#f59e0b' ? '#f43f5e' : '#f59e0b' },
+  const sameYear = { term: 'Autumn', credits: 20, completed_at: null, year_id: 1, flashcards_paused: false }
+  const others: ModuleRead[] = [
+    { id: 9002, name: 'Computer Networks', code: 'COMP2021', color: accent === '#0ea5e9' ? '#14b8a6' : '#0ea5e9', ...sameYear },
+    { id: 9003, name: 'Databases', code: 'COMP2041', color: accent === '#f59e0b' ? '#f43f5e' : '#f59e0b', ...sameYear },
   ]
 
   const topics: Submodule[] = [
@@ -246,7 +248,7 @@ export function buildSampleData(now: Date, accent: string): SampleData {
     assignments,
     submodules: topics,
     flashcards,
-    related_modules: others.map(({ id, name }) => ({ id, name })),
+    related_modules: others,
     dashboard_layout: null,
     notes: 'Office hours moved to Thursday 3pm.\n\nAsk about the heap question from tutorial 6.',
     banner: null,
@@ -255,11 +257,6 @@ export function buildSampleData(now: Date, accent: string): SampleData {
   const otherSummaries: ModuleSummary[] = [
     {
       ...others[0],
-      term: 'Autumn',
-      credits: 20,
-      completed_at: null,
-      year_id: 1,
-      flashcards_paused: false,
       current_grade: 74,
       next_lecture_at: iso(at(1, 11)),
       assignment_progress: { graded: 2, in_progress: 1, not_started: 1, total: 4 },
@@ -267,11 +264,6 @@ export function buildSampleData(now: Date, accent: string): SampleData {
     },
     {
       ...others[1],
-      term: 'Autumn',
-      credits: 20,
-      completed_at: null,
-      year_id: 1,
-      flashcards_paused: false,
       current_grade: null,
       next_lecture_at: iso(at(2, 9)),
       assignment_progress: { graded: 0, in_progress: 1, not_started: 2, total: 3 },

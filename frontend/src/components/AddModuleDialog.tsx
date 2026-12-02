@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { createModule, type ModuleSummary } from '@/lib/api'
+import { createModule, type ModuleRead } from '@/lib/api'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 import { invalidateModules } from '@/lib/queries'
 
@@ -24,7 +24,7 @@ export function AddModuleDialog({
   onOpenChange,
 }: {
   /** After the module is created; the module list refetches on its own. */
-  onCreated?: (module: ModuleSummary) => void
+  onCreated?: (module: ModuleRead) => void
   /** What opens the dialog; null for none (opened with `defaultOpen` instead, e.g. from the command palette). */
   trigger?: ReactNode | null
   defaultOpen?: boolean
@@ -44,7 +44,7 @@ export function AddModuleDialog({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // A module just created with a course code: offer the calendar series it matches.
-  const [created, setCreated] = useState<ModuleSummary | null>(null)
+  const [created, setCreated] = useState<ModuleRead | null>(null)
 
   function reset() {
     setName('')

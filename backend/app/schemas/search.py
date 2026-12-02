@@ -1,23 +1,23 @@
-from pydantic import BaseModel
 
 from app.models.enums import AssignmentKind
+from app.schemas.base import ApiModel
 
 
-class Snippet(BaseModel):
+class Snippet(ApiModel):
     """A stretch of text around a match, with the matched words' [start, end) offsets in it."""
 
     text: str
     highlights: list[tuple[int, int]]
 
 
-class SearchModule(BaseModel):
+class SearchModule(ApiModel):
     id: int
     name: str
     code: str | None
     color: str
 
 
-class _InModule(BaseModel):
+class _InModule(ApiModel):
     id: int
     module_id: int
     module_name: str
@@ -40,7 +40,7 @@ class SearchFlashcard(_InModule):
     front: str
 
 
-class SearchResults(BaseModel):
+class SearchResults(ApiModel):
     modules: list[SearchModule]
     topics: list[SearchTopic]
     assignments: list[SearchAssignment]

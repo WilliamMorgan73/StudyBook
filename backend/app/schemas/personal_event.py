@@ -1,9 +1,11 @@
 from datetime import date, datetime, time
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
+
+from app.schemas.base import ApiModel
 
 
-class PersonalEventBase(BaseModel):
+class PersonalEventBase(ApiModel):
     title: str
     weekdays: list[int]
     """0 = Monday ... 6 = Sunday."""
@@ -18,7 +20,7 @@ class PersonalEventCreate(PersonalEventBase):
     pass
 
 
-class PersonalEventUpdate(BaseModel):
+class PersonalEventUpdate(ApiModel):
     title: str | None = None
     weekdays: list[int] | None = None
     start_time: time | None = None

@@ -1,13 +1,14 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
 
 from app.models.submodule import Submodule
 from app.schemas.attachment import AttachmentRead
+from app.schemas.base import ApiModel
 from app.services.submodule_summary import summary_is_stale
 
 
-class SubmoduleBase(BaseModel):
+class SubmoduleBase(ApiModel):
     title: str
     content_markdown: str = ""
 
@@ -16,19 +17,19 @@ class SubmoduleCreate(SubmoduleBase):
     module_id: int
 
 
-class SubmoduleUpdate(BaseModel):
+class SubmoduleUpdate(ApiModel):
     title: str | None = None
     content_markdown: str | None = None
 
 
-class SubmoduleLinkTarget(BaseModel):
+class SubmoduleLinkTarget(ApiModel):
     """Resolved wikilink target, returned by GET /submodules/resolve for click-to-navigate."""
 
     id: int
     module_id: int
 
 
-class WeakTopic(BaseModel):
+class WeakTopic(ApiModel):
     """A topic for the Weakest topics widget, with the revision planner's weakness score."""
 
     id: int
@@ -40,7 +41,7 @@ class WeakTopic(BaseModel):
     card_count: int
 
 
-class SubmoduleIndexEntry(BaseModel):
+class SubmoduleIndexEntry(ApiModel):
     """Lightweight listing entry for the cross-module wikilink picker — no content_markdown/attachments."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -73,5 +74,5 @@ class SubmoduleDetail(SubmoduleRead):
         return cls.model_validate(submodule).model_copy(update={"summary_stale": summary_is_stale(submodule)})
 
 
-class SubmoduleSummaryRequest(BaseModel):
+class SubmoduleSummaryRequest(ApiModel):
     raw_pdf_ids: list[int] = []

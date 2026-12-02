@@ -1,10 +1,10 @@
-from pydantic import BaseModel
 
 from app.models.enums import AttachmentKind
+from app.schemas.base import ApiModel
 from app.services.submodule_source import LARGE_REQUEST_TOKENS, SubmoduleSource
 
 
-class SourceAttachmentRead(BaseModel):
+class SourceAttachmentRead(ApiModel):
     attachment_id: int
     filename: str
     kind: AttachmentKind
@@ -15,7 +15,7 @@ class SourceAttachmentRead(BaseModel):
     error: str | None
 
 
-class SubmoduleSourceEstimate(BaseModel):
+class SubmoduleSourceEstimate(ApiModel):
     """What an AI feature would send for a Submodule, and roughly how big it is."""
 
     submodule_id: int

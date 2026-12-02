@@ -1,20 +1,22 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
+
+from app.schemas.base import ApiModel
 
 
-class QuickTodoCreate(BaseModel):
+class QuickTodoCreate(ApiModel):
     text: str
     # Null: a General to-do.
     module_id: int | None = None
 
 
-class QuickTodoUpdate(BaseModel):
+class QuickTodoUpdate(ApiModel):
     text: str | None = None
     done: bool | None = None
 
 
-class QuickTodoRead(BaseModel):
+class QuickTodoRead(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int

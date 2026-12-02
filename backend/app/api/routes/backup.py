@@ -7,13 +7,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
 from app.core.clock import local_now
 from app.core.config import settings
 from app.core.database import get_db
+from app.schemas.base import ApiModel
 from app.services import auto_backup
 from app.services.backup import BackupError, read_backup, restore_backup, write_backup
 
@@ -23,13 +23,13 @@ router = APIRouter(prefix="/backup", tags=["backup"])
 KEEP_PRE_RESTORE_BACKUPS = 3
 
 
-class RestoreResult(BaseModel):
+class RestoreResult(ApiModel):
     created_at: str
     counts: dict[str, int]
     pre_restore_backup: str
 
 
-class DataLocation(BaseModel):
+class DataLocation(ApiModel):
     data_dir: str
     """Absolute path of the folder holding the database, uploads and backups."""
 
@@ -40,7 +40,7 @@ SavedBackupKind = Literal["automatic", "pre-restore", "pre-upgrade", "other"]
 _SAVED_NAME = re.compile(r"^[\w.-]+\.zip$")
 
 
-class SavedBackup(BaseModel):
+class SavedBackup(ApiModel):
     name: str
     kind: SavedBackupKind
     created_at: datetime
@@ -48,12 +48,12 @@ class SavedBackup(BaseModel):
     size_bytes: int
 
 
-class AutoBackupError(BaseModel):
+class AutoBackupError(ApiModel):
     at: datetime
     message: str
 
 
-class SavedBackups(BaseModel):
+class SavedBackups(ApiModel):
     folder: str
     """Absolute path of the backup folder."""
     last_automatic_at: datetime | None

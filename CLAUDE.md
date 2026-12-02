@@ -24,6 +24,7 @@ pnpm dev      # :5173, proxies /api (prefix stripped) and /uploads to :8000
 pnpm test     # vitest
 pnpm build    # tsc -b && vite build
 pnpm lint     # oxlint
+pnpm gen:api  # regenerate src/lib/api.gen.ts after changing a backend schema (CI fails if it's stale)
 ```
 
 ## Architecture docs

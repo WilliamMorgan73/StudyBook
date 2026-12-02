@@ -40,3 +40,7 @@ pythonpath = ["."]
 ignore = [
     "B008",  # FastAPI's Depends(...) default-arg pattern is idiomatic, not a real bug
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Pydantic copies a mutable default per instance; ruff only spots direct BaseModel subclasses, not ApiModel's.
+"app/schemas/*" = ["RUF012"]

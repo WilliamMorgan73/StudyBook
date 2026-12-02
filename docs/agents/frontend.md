@@ -4,7 +4,7 @@ For the markdown editor, see [`markdown-editor.md`](markdown-editor.md).
 
 ## Layout
 
-- `lib/api.ts`: typed fetch client with relative paths (`/modules`); Vite proxies `/api/*` (prefix stripped) and `/uploads` to `localhost:8000`.
+- `lib/api.ts`: typed fetch client with relative paths (`/modules`); Vite proxies `/api/*` (prefix stripped) and `/uploads` to `localhost:8000`. Its types are aliases (frontend names: `Year`, `Flashcard`, …) of the backend's schemas in `lib/api.gen.ts`, which `pnpm gen:api` (`scripts/gen-api.mjs`) generates from the OpenAPI schema (`backend/app/export_openapi.py`, no server needed). Never edit `api.gen.ts` or hand-write a copy of a backend schema: change the backend and regenerate. CI regenerates it and fails on a diff.
 - `lib/queries.ts`: all data loading, through one TanStack Query cache (`queryClient`, provided in `main.tsx`; #160, `docs/adr/0001-tanstack-query.md`). Tested in `queries.test.tsx`.
   - `useApiQuery(queryKey, fetcher, { keepPreviousData?, enabled? })` → `AsyncState`: `{ data, error, loading, refetch }`. Keys come from `queryKeys` (one place, so readers of the same data share it), each starting with its resource so a prefix invalidates them all. Readers showing the same key at once share one request and one result.
   - Kept only while shown (`gcTime: 0`): opening a page always loads afresh, as pages seed drafts (notes, titles) from what they load and a stale cached copy would be saved over newer content.
