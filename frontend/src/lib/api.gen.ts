@@ -1567,29 +1567,29 @@ export interface components {
         /** Body_replace_calendar_feed_file_calendar_feeds__feed_id__file_put */
         Body_replace_calendar_feed_file_calendar_feeds__feed_id__file_put: {
             /** File */
-            file: string;
+            file: Blob;
         };
         /** Body_restore_backup_restore_post */
         Body_restore_backup_restore_post: {
             /** File */
-            file: string;
+            file: Blob;
         };
         /** Body_upload_attachment_assignments__assignment_id__attachments_post */
         Body_upload_attachment_assignments__assignment_id__attachments_post: {
             /** File */
-            file: string;
+            file: Blob;
         };
         /** Body_upload_attachment_submodules__submodule_id__attachments_post */
         Body_upload_attachment_submodules__submodule_id__attachments_post: {
             /** File */
-            file: string;
+            file: Blob;
         };
         /** Body_upload_calendar_feed_calendar_feeds_upload_post */
         Body_upload_calendar_feed_calendar_feeds_upload_post: {
             /** Color */
             color: string;
             /** File */
-            file: string;
+            file: Blob;
             /** Name */
             name: string;
         };

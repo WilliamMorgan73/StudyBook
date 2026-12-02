@@ -1,4 +1,6 @@
-import type { components } from './api.gen'
+import createClient from 'openapi-fetch'
+
+import type { components, paths } from './api.gen'
 
 /** A backend schema by name, from the generated `api.gen.ts` (`pnpm gen:api`). */
 type Schema<K extends keyof components['schemas']> = components['schemas'][K]
@@ -158,42 +160,41 @@ export function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, init)
-  if (!res.ok) {
-    const body = await res.json().catch(() => null)
+/**
+ * Typed against the backend's paths (`api.gen.ts`): a wrong path, param or body fails to compile, and
+ * each response's type comes from its route. Call through `unwrap`.
+ */
+const api = createClient<paths>({
+  // Absolute, as openapi-fetch builds a `Request`, which outside a browser (tests) rejects a relative URL.
+  baseUrl: new URL(API_BASE, globalThis.location?.origin ?? 'http://localhost').href,
+  // Looked up on each call, not captured when the client is made, so tests can stub `fetch`.
+  fetch: (request) => globalThis.fetch(request),
+})
+
+/**
+ * An openapi-fetch result's data, or an `ApiError` carrying the backend's `detail` and `kind`. A
+ * network failure rejects with fetch's own `TypeError` (see `lib/ai.ts`).
+ */
+async function unwrap<T>(pending: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+  const { data, error, response } = await pending
+  if (!response.ok) {
+    const body = (typeof error === 'object' ? error : null) as { detail?: unknown; kind?: unknown } | null
     const detail = typeof body?.detail === 'string' ? body.detail : null
     const kind = typeof body?.kind === 'string' ? body.kind : null
-    throw new ApiError(detail ?? `${res.status} ${res.statusText}`, res.status, kind)
+    throw new ApiError(detail ?? `${response.status} ${response.statusText}`, response.status, kind)
   }
-  if (res.status === 204) return undefined as T
-  return res.json() as Promise<T>
+  return data as T
 }
 
-function postJson<T>(path: string, body: unknown): Promise<T> {
-  return request<T>(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-}
-
-function patchJson<T>(path: string, body: unknown): Promise<T> {
-  return request<T>(path, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-}
-
-function uploadFile<T>(path: string, file: File): Promise<T> {
-  const formData = new FormData()
-  formData.append('file', file)
-  return request<T>(path, { method: 'POST', body: formData })
+/** For multipart routes: sends the body's fields (files included) as `FormData`. */
+function asFormData(body: Record<string, string | Blob>): FormData {
+  const form = new FormData()
+  for (const [name, value] of Object.entries(body)) form.append(name, value)
+  return form
 }
 
 export function listModules() {
-  return request<ModuleSummary[]>('/modules')
+  return unwrap(api.GET('/modules'))
 }
 
 /** What `refreshModuleLectures` did. */
@@ -201,31 +202,31 @@ export type ModuleLecturesRefreshed = Schema<'ModuleLecturesRefreshed'>
 
 /** Fetches every calendar now and links series named with the module's code. */
 export function refreshModuleLectures(id: number) {
-  return postJson<ModuleLecturesRefreshed>(`/modules/${id}/refresh-lectures`, {})
+  return unwrap(api.POST('/modules/{module_id}/refresh-lectures', { params: { path: { module_id: id } } }))
 }
 
 export function getModule(id: number) {
-  return request<ModuleDetail>(`/modules/${id}`)
+  return unwrap(api.GET('/modules/{module_id}', { params: { path: { module_id: id } } }))
 }
 
 export function createModule(input: ModuleCreateInput) {
-  return postJson<ModuleRead>('/modules', input)
+  return unwrap(api.POST('/modules', { body: input }))
 }
 
 export function updateModule(id: number, input: ModuleUpdateInput) {
-  return patchJson<ModuleRead>(`/modules/${id}`, input)
+  return unwrap(api.PATCH('/modules/{module_id}', { params: { path: { module_id: id } }, body: input }))
 }
 
 /** What a delete returns: the token that undoes it, for a couple of minutes (see `lib/undoToast.ts`). */
 export type DeleteResult = Schema<'DeleteResult'>
 
 /** Puts back everything one delete removed. 404 once it's expired or used; 409 if it no longer fits. */
-export function undoDelete(token: string) {
-  return request<void>(`/undo/${encodeURIComponent(token)}`, { method: 'POST' })
+export function undoDelete(token: string): Promise<void> {
+  return unwrap(api.POST('/undo/{token}', { params: { path: { token: token } } }))
 }
 
 export function deleteModule(id: number) {
-  return request<DeleteResult>(`/modules/${id}`, { method: 'DELETE' })
+  return unwrap(api.DELETE('/modules/{module_id}', { params: { path: { module_id: id } } }))
 }
 
 /** A year of study (#101). Every module belongs to one. */
@@ -235,144 +236,157 @@ export type YearInput = Schema<'YearUpdate'>
 
 /** Every year, in order. */
 export function listYears() {
-  return request<Year[]>('/years')
+  return unwrap(api.GET('/years'))
 }
 
 export function createYear(input: Schema<'YearCreate'>) {
-  return postJson<Year>('/years', input)
+  return unwrap(api.POST('/years', { body: input }))
 }
 
 export function updateYear(id: number, input: YearInput) {
-  return patchJson<Year>(`/years/${id}`, input)
+  return unwrap(api.PATCH('/years/{year_id}', { params: { path: { year_id: id } }, body: input }))
 }
 
 /** `ids` is every year's id in the new order. */
 export function reorderYears(ids: number[]) {
-  return request<Year[]>('/years/order', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
-  })
+  return unwrap(api.PUT('/years/order', { body: { ids } }))
 }
 
 /** 409 while the year holds modules, or when it's the last one. */
 export function deleteYear(id: number) {
-  return request<DeleteResult>(`/years/${id}`, { method: 'DELETE' })
+  return unwrap(api.DELETE('/years/{year_id}', { params: { path: { year_id: id } } }))
 }
 
 /** Every assignment in every module. */
 export function listAssignments() {
-  return request<Assignment[]>('/assignments')
+  return unwrap(api.GET('/assignments'))
 }
 
 /** Unfinished assignments, soonest first; `yearId` keeps one year's modules' (#101). */
 export function listUpcomingAssignments(limit = 5, yearId?: number | null) {
-  const year = yearId != null ? `&year_id=${yearId}` : ''
-  return request<Assignment[]>(`/assignments?upcoming=true&limit=${limit}${year}`)
+  return unwrap(api.GET('/assignments', { params: { query: { upcoming: true, limit, year_id: yearId } } }))
 }
 
 export function getAssignment(id: number) {
-  return request<Assignment>(`/assignments/${id}`)
+  return unwrap(api.GET('/assignments/{assignment_id}', { params: { path: { assignment_id: id } } }))
 }
 
 export function createAssignment(input: AssignmentCreateInput) {
-  return postJson<Assignment>('/assignments', input)
+  return unwrap(api.POST('/assignments', { body: input }))
 }
 
 export function updateAssignment(id: number, input: AssignmentUpdateInput) {
-  return patchJson<Assignment>(`/assignments/${id}`, input)
+  return unwrap(api.PATCH('/assignments/{assignment_id}', { params: { path: { assignment_id: id } }, body: input }))
 }
 
 export function deleteAssignment(id: number) {
-  return request<DeleteResult>(`/assignments/${id}`, { method: 'DELETE' })
+  return unwrap(api.DELETE('/assignments/{assignment_id}', { params: { path: { assignment_id: id } } }))
 }
 
 export function uploadAssignmentAttachment(assignmentId: number, file: File) {
-  return uploadFile<Attachment>(`/assignments/${assignmentId}/attachments`, file)
+  return unwrap(
+    api.POST('/assignments/{assignment_id}/attachments', {
+      params: { path: { assignment_id: assignmentId } },
+      body: { file },
+      bodySerializer: asFormData,
+    }),
+  )
 }
 
 export function createTodo(assignmentId: number, text: string) {
-  return postJson<Todo>(`/assignments/${assignmentId}/todos`, { text })
+  return unwrap(api.POST('/assignments/{assignment_id}/todos', { params: { path: { assignment_id: assignmentId } }, body: { text } }))
 }
 
 export function updateTodo(assignmentId: number, todoId: number, input: Schema<'TodoUpdate'>) {
-  return patchJson<Todo>(`/assignments/${assignmentId}/todos/${todoId}`, input)
+  return unwrap(
+    api.PATCH('/assignments/{assignment_id}/todos/{todo_id}', {
+      params: { path: { assignment_id: assignmentId, todo_id: todoId } },
+      body: input,
+    }),
+  )
 }
 
-export function deleteTodo(assignmentId: number, todoId: number) {
-  return request<void>(`/assignments/${assignmentId}/todos/${todoId}`, { method: 'DELETE' })
+export function deleteTodo(assignmentId: number, todoId: number): Promise<void> {
+  return unwrap(
+    api.DELETE('/assignments/{assignment_id}/todos/{todo_id}', {
+      params: { path: { assignment_id: assignmentId, todo_id: todoId } },
+    }),
+  )
 }
 
 export function getAttachmentExtractedText(id: number) {
-  return request<AttachmentExtractedText>(`/attachments/${id}/extracted-text`)
+  return unwrap(api.GET('/attachments/{attachment_id}/extracted-text', { params: { path: { attachment_id: id } } }))
 }
 
 export function deleteAttachment(id: number) {
-  return request<DeleteResult>(`/attachments/${id}`, { method: 'DELETE' })
+  return unwrap(api.DELETE('/attachments/{attachment_id}', { params: { path: { attachment_id: id } } }))
 }
 
 export function getSubmodule(id: number) {
-  return request<SubmoduleDetail>(`/submodules/${id}`)
+  return unwrap(api.GET('/submodules/{submodule_id}', { params: { path: { submodule_id: id } } }))
 }
 
 export function createSubmodule(input: SubmoduleCreateInput) {
-  return postJson<SubmoduleDetail>('/submodules', input)
+  return unwrap(api.POST('/submodules', { body: input }))
 }
 
 export function updateSubmodule(id: number, input: SubmoduleUpdateInput) {
-  return patchJson<SubmoduleDetail>(`/submodules/${id}`, input)
+  return unwrap(api.PATCH('/submodules/{submodule_id}', { params: { path: { submodule_id: id } }, body: input }))
 }
 
 export function deleteSubmodule(id: number) {
-  return request<DeleteResult>(`/submodules/${id}`, { method: 'DELETE' })
+  return unwrap(api.DELETE('/submodules/{submodule_id}', { params: { path: { submodule_id: id } } }))
 }
 
 export function listSubmodulesIndex(search?: string) {
-  const params = new URLSearchParams()
-  if (search) params.set('search', search)
-  return request<SubmoduleIndexEntry[]>(`/submodules?${params}`)
+  return unwrap(api.GET('/submodules', { params: { query: { search: search || undefined } } }))
 }
 
 /** Topics with cards, weakest first (`GET /submodules/weakest`). */
 export function listWeakestTopics(filter: { limit?: number; moduleId?: number } = {}) {
-  const params = new URLSearchParams()
-  if (filter.limit) params.set('limit', String(filter.limit))
-  if (filter.moduleId !== undefined) params.set('module_id', String(filter.moduleId))
-  return request<WeakTopic[]>(`/submodules/weakest?${params}`)
+  return unwrap(
+    api.GET('/submodules/weakest', { params: { query: { limit: filter.limit || undefined, module_id: filter.moduleId } } }),
+  )
 }
 
 export function resolveWikilink(title: string, moduleId: number) {
-  const params = new URLSearchParams({ title, module_id: String(moduleId) })
-  return request<Schema<'SubmoduleLinkTarget'>>(`/submodules/resolve?${params}`)
+  return unwrap(api.GET('/submodules/resolve', { params: { query: { title, module_id: moduleId } } }))
 }
 
 export function uploadSubmoduleAttachment(submoduleId: number, file: File) {
-  return uploadFile<Attachment>(`/submodules/${submoduleId}/attachments`, file)
+  return unwrap(
+    api.POST('/submodules/{submodule_id}/attachments', {
+      params: { path: { submodule_id: submoduleId } },
+      body: { file },
+      bodySerializer: asFormData,
+    }),
+  )
 }
 
 export function listFlashcards(filter: { moduleId?: number; submoduleId?: number }) {
-  const params = new URLSearchParams()
-  if (filter.moduleId !== undefined) params.set('module_id', String(filter.moduleId))
-  if (filter.submoduleId !== undefined) params.set('submodule_id', String(filter.submoduleId))
-  return request<Flashcard[]>(`/flashcards?${params}`)
+  return unwrap(
+    api.GET('/flashcards', { params: { query: { module_id: filter.moduleId, submodule_id: filter.submoduleId } } }),
+  )
 }
 
 /** `noTopic`: only cards on no Submodule (combine with `moduleId`). */
 export function listDueFlashcards(scope: { moduleId?: number; submoduleId?: number; noTopic?: boolean }) {
-  const params = new URLSearchParams()
-  if (scope.moduleId !== undefined) params.set('module_id', String(scope.moduleId))
-  if (scope.submoduleId !== undefined) params.set('submodule_id', String(scope.submoduleId))
-  if (scope.noTopic) params.set('no_submodule', 'true')
-  return request<FlashcardDue[]>(`/flashcards/due?${params}`)
+  return unwrap(
+    api.GET('/flashcards/due', {
+      params: {
+        query: { module_id: scope.moduleId, submodule_id: scope.submoduleId, no_submodule: scope.noTopic || undefined },
+      },
+    }),
+  )
 }
 
 /** `quality` is SM-2's 0–5 recall rating; >=3 counts as correct. */
 export function reviewFlashcard(id: number, quality: number) {
-  return postJson<Flashcard>(`/flashcards/${id}/review`, { quality })
+  return unwrap(api.POST('/flashcards/{flashcard_id}/review', { params: { path: { flashcard_id: id } }, body: { quality } }))
 }
 
 export function createFlashcard(input: FlashcardCreateInput) {
-  return postJson<Flashcard>('/flashcards', input)
+  return unwrap(api.POST('/flashcards', { body: input }))
 }
 
 /**
@@ -380,80 +394,80 @@ export function createFlashcard(input: FlashcardCreateInput) {
  * take a few seconds. `rawPdfIds` are near-empty PDFs to send as the original file instead.
  */
 export function getSubmoduleAISource(submoduleId: number, rawPdfIds: number[] = []) {
-  const params = new URLSearchParams()
-  for (const id of rawPdfIds) params.append('raw_pdf_ids', String(id))
-  return request<SubmoduleSourceEstimate>(`/submodules/${submoduleId}/ai-source?${params}`)
+  return unwrap(
+    api.GET('/submodules/{submodule_id}/ai-source', {
+      params: { path: { submodule_id: submoduleId }, query: { raw_pdf_ids: rawPdfIds } },
+    }),
+  )
 }
 
 /** Proposals only; nothing is saved. Accepted cards go through `createFlashcard` with `source: 'ai'`. */
 export function generateFlashcards(submoduleId: number, input: Schema<'FlashcardGenerateRequest'>) {
-  return postJson<Schema<'FlashcardProposals'>>(`/submodules/${submoduleId}/flashcards/generate`, input)
+  return unwrap(
+    api.POST('/submodules/{submodule_id}/flashcards/generate', { params: { path: { submodule_id: submoduleId } }, body: input }),
+  )
 }
 
 /** Generates (or regenerates) and stores the Submodule's summary; returns the updated Submodule. */
 export function summarizeSubmodule(submoduleId: number, input: Schema<'SubmoduleSummaryRequest'>) {
-  return postJson<SubmoduleDetail>(`/submodules/${submoduleId}/summary`, input)
+  return unwrap(api.POST('/submodules/{submodule_id}/summary', { params: { path: { submodule_id: submoduleId } }, body: input }))
 }
 
 /** The card's latest reviews (up to 20), newest first. */
 export function listFlashcardReviews(id: number) {
-  return request<FlashcardReview[]>(`/flashcards/${id}/reviews`)
+  return unwrap(api.GET('/flashcards/{flashcard_id}/reviews', { params: { path: { flashcard_id: id } } }))
 }
 
 /** Edits text or moves the card (`submodule_id: null` = the whole Module); scheduling is kept. */
 export function updateFlashcard(id: number, input: Schema<'FlashcardUpdate'>) {
-  return patchJson<Flashcard>(`/flashcards/${id}`, input)
+  return unwrap(api.PATCH('/flashcards/{flashcard_id}', { params: { path: { flashcard_id: id } }, body: input }))
 }
 
 export function deleteFlashcard(id: number) {
-  return request<DeleteResult>(`/flashcards/${id}`, { method: 'DELETE' })
+  return unwrap(api.DELETE('/flashcards/{flashcard_id}', { params: { path: { flashcard_id: id } } }))
 }
 
 export function listLectures(moduleId: number) {
-  return request<Lecture[]>(`/lectures?module_id=${moduleId}`)
+  return unwrap(api.GET('/lectures', { params: { query: { module_id: moduleId } } }))
 }
 
 export function createLecture(input: LectureCreateInput) {
-  return postJson<Lecture>('/lectures', input)
+  return unwrap(api.POST('/lectures', { body: input }))
 }
 
 export function updateLecture(id: number, input: LectureUpdateInput) {
-  return patchJson<Lecture>(`/lectures/${id}`, input)
+  return unwrap(api.PATCH('/lectures/{lecture_id}', { params: { path: { lecture_id: id } }, body: input }))
 }
 
 /** Gives every listed lecture (one module's) exactly these Submodules, replacing what each had. */
 export function setLecturesSubmodules(lectureIds: number[], submoduleIds: number[]) {
-  return request<Lecture[]>('/lectures/submodules', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ lecture_ids: lectureIds, submodule_ids: submoduleIds }),
-  })
+  return unwrap(api.PUT('/lectures/submodules', { body: { lecture_ids: lectureIds, submodule_ids: submoduleIds } }))
 }
 
 /** Deletes several lectures (e.g. a series) at once: all or none, with one undo. */
 export function deleteLectures(ids: number[]) {
-  const query = new URLSearchParams(ids.map((id) => ['ids', String(id)]))
-  return request<DeleteResult>(`/lectures?${query}`, { method: 'DELETE' })
+  return unwrap(api.DELETE('/lectures', { params: { query: { ids } } }))
 }
 
 /** Flashcard reviews per local day ("YYYY-MM-DD" → count; days with none are left out). */
 export function getActivity(filter: { start: string; end: string; moduleId?: number }) {
-  const params = new URLSearchParams({ start: filter.start, end: filter.end, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
-  if (filter.moduleId !== undefined) params.set('module_id', String(filter.moduleId))
-  return request<Record<string, number>>(`/stats/activity?${params}`)
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return unwrap(
+    api.GET('/stats/activity', {
+      params: { query: { start: filter.start, end: filter.end, tz, module_id: filter.moduleId } },
+    }),
+  )
 }
 
 export function getCalendar(start: Date, end: Date) {
-  const params = new URLSearchParams({
-    start: toNaiveDateTime(start),
-    end: toNaiveDateTime(end),
-  })
-  return request<CalendarEvent[]>(`/calendar?${params}`)
+  return unwrap(api.GET('/calendar', { params: { query: { start: toNaiveDateTime(start), end: toNaiveDateTime(end) } } }))
 }
 
 /** Rejects with an `ApiError` whose message explains when there isn't enough time. */
 export function createRevisionPlan(assignmentId: number, input: RevisionPlanInput) {
-  return postJson<RevisionSession[]>(`/assignments/${assignmentId}/revision-plan`, input)
+  return unwrap(
+    api.POST('/assignments/{assignment_id}/revision-plan', { params: { path: { assignment_id: assignmentId } }, body: input }),
+  )
 }
 
 /**
@@ -461,114 +475,116 @@ export function createRevisionPlan(assignmentId: number, input: RevisionPlanInpu
  * Rejects like `createRevisionPlan`, leaving the plan unchanged.
  */
 export function replanRevision(assignmentId: number, input: RevisionPlanInput) {
-  return postJson<RevisionSession[]>(`/assignments/${assignmentId}/revision-plan/replan`, input)
+  return unwrap(
+    api.POST('/assignments/{assignment_id}/revision-plan/replan', { params: { path: { assignment_id: assignmentId } }, body: input }),
+  )
 }
 
 export function getRevisionPlanStatus(assignmentId: number) {
-  return request<RevisionPlanStatus>(`/assignments/${assignmentId}/revision-plan/status`)
+  return unwrap(api.GET('/assignments/{assignment_id}/revision-plan/status', { params: { path: { assignment_id: assignmentId } } }))
 }
 
-export function deleteRevisionPlan(assignmentId: number) {
-  return request<void>(`/assignments/${assignmentId}/revision-plan`, { method: 'DELETE' })
+export function deleteRevisionPlan(assignmentId: number): Promise<void> {
+  return unwrap(api.DELETE('/assignments/{assignment_id}/revision-plan', { params: { path: { assignment_id: assignmentId } } }))
 }
 
 export function listRevisionSessions(filter: { assignmentId?: number; moduleId?: number; start?: Date; end?: Date }) {
-  const params = new URLSearchParams()
-  if (filter.assignmentId !== undefined) params.set('assignment_id', String(filter.assignmentId))
-  if (filter.moduleId !== undefined) params.set('module_id', String(filter.moduleId))
-  if (filter.start) params.set('start', toNaiveDateTime(filter.start))
-  if (filter.end) params.set('end', toNaiveDateTime(filter.end))
-  return request<RevisionSession[]>(`/revision-sessions?${params}`)
+  return unwrap(
+    api.GET('/revision-sessions', {
+      params: {
+        query: {
+          assignment_id: filter.assignmentId,
+          module_id: filter.moduleId,
+          start: filter.start && toNaiveDateTime(filter.start),
+          end: filter.end && toNaiveDateTime(filter.end),
+        },
+      },
+    }),
+  )
 }
 
 export function getRevisionSession(id: number) {
-  return request<RevisionSessionDetail>(`/revision-sessions/${id}`)
+  return unwrap(api.GET('/revision-sessions/{session_id}', { params: { path: { session_id: id } } }))
 }
 
 export function updateRevisionSession(id: number, input: Schema<'RevisionSessionUpdate'>) {
-  return patchJson<RevisionSession>(`/revision-sessions/${id}`, input)
+  return unwrap(api.PATCH('/revision-sessions/{session_id}', { params: { path: { session_id: id } }, body: input }))
 }
 
 export function listPersonalEvents() {
-  return request<PersonalEvent[]>('/personal-events')
+  return unwrap(api.GET('/personal-events'))
 }
 
 export function createPersonalEvent(input: PersonalEventInput) {
-  return postJson<PersonalEvent>('/personal-events', input)
+  return unwrap(api.POST('/personal-events', { body: input }))
 }
 
 export function updatePersonalEvent(id: number, input: Schema<'PersonalEventUpdate'>) {
-  return patchJson<PersonalEvent>(`/personal-events/${id}`, input)
+  return unwrap(api.PATCH('/personal-events/{event_id}', { params: { path: { event_id: id } }, body: input }))
 }
 
-export function deletePersonalEvent(id: number) {
-  return request<void>(`/personal-events/${id}`, { method: 'DELETE' })
+export function deletePersonalEvent(id: number): Promise<void> {
+  return unwrap(api.DELETE('/personal-events/{event_id}', { params: { path: { event_id: id } } }))
 }
 
 export function listCalendarFeeds() {
-  return request<CalendarFeed[]>('/calendar-feeds')
+  return unwrap(api.GET('/calendar-feeds'))
 }
 
 /** Saves the feed and syncs it straight away; a failed first sync still saves it, with `last_error` set. */
 export function createCalendarFeed(input: CalendarFeedInput) {
-  return postJson<CalendarFeed>('/calendar-feeds', input)
+  return unwrap(api.POST('/calendar-feeds', { body: input }))
 }
 
 export function updateCalendarFeed(id: number, input: Schema<'CalendarFeedUpdate'>) {
-  return patchJson<CalendarFeed>(`/calendar-feeds/${id}`, input)
+  return unwrap(api.PATCH('/calendar-feeds/{feed_id}', { params: { path: { feed_id: id } }, body: input }))
 }
 
-export function deleteCalendarFeed(id: number) {
-  return request<void>(`/calendar-feeds/${id}`, { method: 'DELETE' })
+export function deleteCalendarFeed(id: number): Promise<void> {
+  return unwrap(api.DELETE('/calendar-feeds/{feed_id}', { params: { path: { feed_id: id } } }))
 }
 
 /** Syncs the feed now. A failure still resolves, with `last_error` set and the cached events kept. */
 export function refreshCalendarFeed(id: number) {
-  return postJson<CalendarFeed>(`/calendar-feeds/${id}/refresh`, {})
+  return unwrap(api.POST('/calendar-feeds/{feed_id}/refresh', { params: { path: { feed_id: id } } }))
 }
 
 /** Creates a feed from an uploaded .ics file, e.g. a downloaded university timetable. */
 export function uploadCalendarFeed(input: { name: string; color: string; file: File }) {
-  const formData = new FormData()
-  formData.append('name', input.name)
-  formData.append('color', input.color)
-  formData.append('file', input.file)
-  return request<CalendarFeed>('/calendar-feeds/upload', { method: 'POST', body: formData })
+  return unwrap(api.POST('/calendar-feeds/upload', { body: input, bodySerializer: asFormData }))
 }
 
 /** Replaces an uploaded feed's file; linked lectures are updated in place. */
 export function replaceCalendarFeedFile(id: number, file: File) {
-  const formData = new FormData()
-  formData.append('file', file)
-  return request<CalendarFeed>(`/calendar-feeds/${id}/file`, { method: 'PUT', body: formData })
+  return unwrap(
+    api.PUT('/calendar-feeds/{feed_id}/file', { params: { path: { feed_id: id } }, body: { file }, bodySerializer: asFormData }),
+  )
 }
 
 export function listFeedSeries(id: number) {
-  return request<FeedSeries[]>(`/calendar-feeds/${id}/series`)
+  return unwrap(api.GET('/calendar-feeds/{feed_id}/series', { params: { path: { feed_id: id } } }))
 }
 
 /** Every feed's series, feeds by name. */
 export function listAllFeedSeries() {
-  return request<CalendarSeries[]>('/calendar-feeds/series')
+  return unwrap(api.GET('/calendar-feeds/series'))
 }
 
 /** Links one series to a module (`null` unlinks it), keeping the feed's other links. */
 export function linkFeedSeries(feedId: number, title: string, moduleId: number | null) {
-  return postJson<CalendarFeed>(`/calendar-feeds/${feedId}/link`, { title, module_id: moduleId })
+  return unwrap(
+    api.POST('/calendar-feeds/{feed_id}/link', { params: { path: { feed_id: feedId } }, body: { title, module_id: moduleId } }),
+  )
 }
 
 /** Replaces the feed's series → module links; titles not listed are unlinked (back to busy time). */
 export function setFeedLinks(id: number, links: Schema<'FeedLinkItem'>[]) {
-  return request<CalendarFeed>(`/calendar-feeds/${id}/links`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(links),
-  })
+  return unwrap(api.PUT('/calendar-feeds/{feed_id}/links', { params: { path: { feed_id: id } }, body: links }))
 }
 
 /** Syncs every enabled feed not synced in the last hour; `refreshed` counts the successes. */
 export function refreshStaleCalendarFeeds() {
-  return postJson<Schema<'CalendarFeedsRefreshed'>>('/calendar-feeds/refresh-stale', {})
+  return unwrap(api.POST('/calendar-feeds/refresh-stale'))
 }
 
 export type ThemeMode = AppSettings['theme_mode']
@@ -587,11 +603,11 @@ export type AppSettings = Schema<'AppSettingsRead'>
 export type AppSettingsUpdate = Schema<'AppSettingsUpdate'>
 
 export function getAppSettings() {
-  return request<AppSettings>('/settings')
+  return unwrap(api.GET('/settings'))
 }
 
 export function updateAppSettings(input: AppSettingsUpdate) {
-  return patchJson<AppSettings>('/settings', input)
+  return unwrap(api.PATCH('/settings', { body: input }))
 }
 
 export type AIProvider = AIModelOption['provider']
@@ -599,45 +615,43 @@ export type AIProvider = AIModelOption['provider']
 export type AIModelOption = Schema<'AIModelRead'>
 
 export function listAIModels() {
-  return request<AIModelOption[]>('/ai/models')
+  return unwrap(api.GET('/ai/models'))
 }
 
 /** Checks the saved key against the selected model. Rejects with an `ApiError` on failure. */
 export function testAIConnection() {
-  return request<Schema<'AIConnectionResult'>>('/ai/test', { method: 'POST' })
+  return unwrap(api.POST('/ai/test'))
 }
 
 /** Every to-do, or with `moduleId` only that module's. */
 export function listQuickTodos(filter: { moduleId?: number } = {}) {
-  const params = new URLSearchParams()
-  if (filter.moduleId !== undefined) params.set('module_id', String(filter.moduleId))
-  return request<QuickTodo[]>(`/quick-todos?${params}`)
+  return unwrap(api.GET('/quick-todos', { params: { query: { module_id: filter.moduleId } } }))
 }
 
 /** A General to-do, or one in `moduleId`'s list. */
 export function createQuickTodo(text: string, moduleId: number | null = null) {
-  return postJson<QuickTodo>('/quick-todos', { text, module_id: moduleId })
+  return unwrap(api.POST('/quick-todos', { body: { text, module_id: moduleId } }))
 }
 
 export function updateQuickTodo(id: number, input: Schema<'QuickTodoUpdate'>) {
-  return patchJson<QuickTodo>(`/quick-todos/${id}`, input)
+  return unwrap(api.PATCH('/quick-todos/{todo_id}', { params: { path: { todo_id: id } }, body: input }))
 }
 
-export function deleteQuickTodo(id: number) {
-  return request<void>(`/quick-todos/${id}`, { method: 'DELETE' })
+export function deleteQuickTodo(id: number): Promise<void> {
+  return unwrap(api.DELETE('/quick-todos/{todo_id}', { params: { path: { todo_id: id } } }))
 }
 
 export function getQuickNote() {
-  return request<QuickNote>('/quick-note')
+  return unwrap(api.GET('/quick-note'))
 }
 
 export function updateQuickNote(content: string) {
-  return patchJson<QuickNote>('/quick-note', { content })
+  return unwrap(api.PATCH('/quick-note', { body: { content } }))
 }
 
 /** The folder holding the database, uploads and backups (absolute, on the server's disk). */
 export function getDataLocation() {
-  return request<Schema<'DataLocation'>>('/backup/location')
+  return unwrap(api.GET('/backup/location'))
 }
 
 /** `GET /backup`: a zip of every table and uploaded file, served as a download (link to it, don't fetch it). */
@@ -647,7 +661,7 @@ export type RestoreResult = Schema<'RestoreResult'>
 
 /** Replaces everything with the backup's data and files, after the server saves a copy of the current data. */
 export function restoreBackup(file: File) {
-  return uploadFile<RestoreResult>('/backup/restore', file)
+  return unwrap(api.POST('/backup/restore', { body: { file }, bodySerializer: asFormData }))
 }
 
 export type SavedBackupKind = SavedBackup['kind']
@@ -659,12 +673,12 @@ export type SavedBackups = Schema<'SavedBackups'>
 
 /** The backups the server has saved itself (automatic, before a restore, before an update). */
 export function getSavedBackups() {
-  return request<SavedBackups>('/backup/saved')
+  return unwrap(api.GET('/backup/saved'))
 }
 
 /** Like `restoreBackup`, from a backup already in the backup folder. */
 export function restoreSavedBackup(name: string) {
-  return request<RestoreResult>(`/backup/saved/${encodeURIComponent(name)}/restore`, { method: 'POST' })
+  return unwrap(api.POST('/backup/saved/{name}/restore', { params: { path: { name: name } } }))
 }
 
 // --- Search (the command palette, #119) ---
@@ -676,5 +690,6 @@ export type SearchResults = Schema<'SearchResults'>
 
 /** Modules, topics, assignments and cards with every word of `q` in their title or text. */
 export function search(q: string, signal?: AbortSignal) {
-  return request<SearchResults>(`/search?${new URLSearchParams({ q })}`, { signal })
+  // openapi-fetch's response typing widens tuples to arrays (`highlights` would be `number[][]`); the JSON is the same.
+  return unwrap(api.GET('/search', { params: { query: { q } }, signal })) as Promise<SearchResults>
 }
