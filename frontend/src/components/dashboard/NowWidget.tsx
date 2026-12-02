@@ -10,8 +10,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { WidgetError } from '@/components/WidgetError'
 import { getCalendar, listDueFlashcards } from '@/lib/api'
 import { formatSpan, nowWindow, pickNow, type NowItem } from '@/lib/now'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
-import { useAsync } from '@/lib/useAsync'
 import { useNow } from '@/lib/useNow'
 
 /** How often the events and due cards are fetched again; the choice itself updates every minute. */
@@ -120,12 +120,14 @@ export function NowWidget() {
   const { moduleColor, moduleName } = useOverview()
   const sample = useSampleData()
   const now = useNow(false)
-  const events = useAsync(() => {
+  const events = useApiQuery(withSample(sample, queryKeys.calendar({ window: 'now' })), () => {
     if (sample) return Promise.resolve(sample.calendar)
     const { start, end } = nowWindow(new Date())
     return getCalendar(start, end)
-  }, [])
-  const due = useAsync(() => (sample ? Promise.resolve(sample.dueFlashcards) : listDueFlashcards({})), [])
+  })
+  const due = useApiQuery(withSample(sample, queryKeys.dueFlashcards({})), () =>
+    sample ? Promise.resolve(sample.dueFlashcards) : listDueFlashcards({}),
+  )
   const { refetch: refetchEvents } = events
   const { refetch: refetchDue } = due
 

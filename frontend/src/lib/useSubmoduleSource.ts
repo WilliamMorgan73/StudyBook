@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { getSubmoduleAISource, type SubmoduleSourceEstimate } from '@/lib/api'
 import { toggleRawPdf } from '@/lib/aiSource'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, useApiQuery } from '@/lib/queries'
 
 export interface SubmoduleSourceState {
   estimate: SubmoduleSourceEstimate | null
@@ -23,7 +23,10 @@ export interface SubmoduleSourceState {
  */
 export function useSubmoduleSource(submoduleId: number): SubmoduleSourceState {
   const [rawPdfIds, setRawPdfIds] = useState<number[]>([])
-  const { data, error } = useAsync(() => getSubmoduleAISource(submoduleId, rawPdfIds), [submoduleId, rawPdfIds.join()], {
+  const { data, error } = useApiQuery(
+    queryKeys.submoduleAISource(submoduleId, rawPdfIds),
+    () => getSubmoduleAISource(submoduleId, rawPdfIds),
+    {
     keepPreviousData: true,
   })
   // keepPreviousData can show an estimate for the previous opt-ins while the next one loads.

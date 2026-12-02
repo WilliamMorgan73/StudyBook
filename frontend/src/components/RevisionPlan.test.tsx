@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Assignment, RevisionPlanStatus, RevisionSession } from '@/lib/api'
+import { renderWithQuery } from '@/test/renderWithQuery'
 
 import { RevisionPlan } from './RevisionPlan'
 
@@ -79,7 +80,7 @@ describe('RevisionPlan', () => {
   })
 
   it('renders sessions and collapsible header with progress', async () => {
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <RevisionPlan exam={exam} />
       </MemoryRouter>,
@@ -112,7 +113,7 @@ describe('RevisionPlan', () => {
   })
 
   it('sorts incomplete sessions to top and completed sessions to bottom', async () => {
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <RevisionPlan exam={exam} />
       </MemoryRouter>,

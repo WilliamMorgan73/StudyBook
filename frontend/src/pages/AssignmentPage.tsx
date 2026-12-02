@@ -28,8 +28,7 @@ import {
 } from '@/lib/api'
 import { examEndsAt } from '@/lib/exam'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
-import { useAppSettings } from '@/lib/queries'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -52,8 +51,10 @@ function formatExamWhen(startsAt: string, durationMinutes: number | null, locati
 export function AssignmentPage() {
   const { moduleId, assignmentId } = useParams()
   const id = Number(assignmentId)
-  const { data: assignment, error, loading, refetch } = useAsync(() => getAssignment(id), [id])
-  const { data: module, refetch: refetchModule } = useAsync(() => getModule(Number(moduleId)), [moduleId])
+  const { data: assignment, error, loading, refetch } = useApiQuery(queryKeys.assignment(id), () => getAssignment(id))
+  const { data: module, refetch: refetchModule } = useApiQuery(queryKeys.module(Number(moduleId)), () =>
+    getModule(Number(moduleId)),
+  )
   const { data: appSettings, refetch: refetchAppSettings } = useAppSettings()
 
   if (loading && !assignment) {

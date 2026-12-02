@@ -7,9 +7,9 @@ import { StudySession } from '@/components/StudySession'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WidgetError } from '@/components/WidgetError'
 import { listWeakestTopics, type WeakTopic } from '@/lib/api'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { weaknessLabel } from '@/lib/revision'
 import { useSampleData, type SampleData } from '@/lib/sampleData'
-import { useAsync } from '@/lib/useAsync'
 
 const LIMIT = 5
 
@@ -38,9 +38,8 @@ function sampleTopics(sample: SampleData, moduleId?: number): WeakTopic[] {
 /** The topics whose cards lapse most (the revision planner's weakness scores), each with Study. */
 function WeakestTopics({ moduleId, colorOf, showModule }: { moduleId?: number; colorOf: (id: number) => string; showModule: boolean }) {
   const sample = useSampleData()
-  const topics = useAsync(
-    () => (sample ? Promise.resolve(sampleTopics(sample, moduleId)) : listWeakestTopics({ limit: LIMIT, moduleId })),
-    [moduleId],
+  const topics = useApiQuery(withSample(sample, queryKeys.weakestTopics({ limit: LIMIT, moduleId })), () =>
+    sample ? Promise.resolve(sampleTopics(sample, moduleId)) : listWeakestTopics({ limit: LIMIT, moduleId }),
   )
   return (
     <>

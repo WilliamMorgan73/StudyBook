@@ -35,8 +35,8 @@ import {
   type LectureGroup,
   type TimeRangeState,
 } from '@/lib/lectureSchedule'
+import { invalidateSchedule, queryKeys, useApiQuery } from '@/lib/queries'
 import { deleteWithUndo } from '@/lib/undoToast'
-import { useAsync } from '@/lib/useAsync'
 
 type Repeat = 'none' | 'weekly' | 'fortnightly'
 
@@ -548,19 +548,22 @@ function LectureSeriesCard({
  */
 export function ModuleLecturesSettings({
   module,
-  onLecturesChanged,
 }: {
   module: ModuleDetail
-  /** After any lecture change (series, topics, calendar links), so the module page behind refreshes too. */
-  onLecturesChanged: () => void
 }) {
   const [addingNew, setAddingNew] = useState(false)
 
-  const { data: lectures, loading, refetch: refetchLectures } = useAsync(() => listLectures(module.id), [module.id])
+  const { data: lectures, loading } = useApiQuery(
+    queryKeys.lectures(module.id),
+    () => listLectures(module.id),
+  )
   const { manual: manualLectures, feedGroups } = splitFeedLectures(lectures ?? [])
   const groups = groupLectures(manualLectures)
   // Suggestions follow the course code, so a code saved in General shows its matches straight away.
-  const { data: calendarSeries, refetch: refetchSeries } = useAsync(() => listAllFeedSeries(), [module.code])
+  const { data: calendarSeries, refetch: refetchSeries } = useApiQuery(
+    queryKeys.allFeedSeries(module.code),
+    listAllFeedSeries,
+  )
   const feedName = (feedId: number) => calendarSeries?.find((s) => s.feed_id === feedId)?.feed_name ?? 'a calendar'
   const unlinkedSeries = (calendarSeries ?? []).filter((s) => s.module_id === null)
   const pickable = {
@@ -568,9 +571,9 @@ export function ModuleLecturesSettings({
     others: unlinkedSeries.filter((s) => s.suggested_module_id !== module.id),
   }
 
+  /** After any lecture change (series, topics, calendar links): this list, the module page behind, calendars. */
   async function lecturesChanged() {
-    onLecturesChanged()
-    await refetchLectures()
+    await invalidateSchedule()
   }
   async function setSeriesLink(feedId: number, title: string, moduleId: number | null) {
     await linkFeedSeries(feedId, title, moduleId)

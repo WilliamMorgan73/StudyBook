@@ -3,7 +3,7 @@ import { TriangleAlert } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getAttachmentExtractedText, type Attachment } from '@/lib/api'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, useApiQuery } from '@/lib/queries'
 
 /** Shows an Attachment's extracted markdown verbatim: exactly what AI features will receive. */
 export function ExtractedTextDialog({
@@ -33,7 +33,9 @@ export function ExtractedTextDialog({
 }
 
 function ExtractedTextBody({ attachmentId }: { attachmentId: number }) {
-  const { data, loading, error } = useAsync(() => getAttachmentExtractedText(attachmentId), [attachmentId])
+  const { data, loading, error } = useApiQuery(queryKeys.extractedText(attachmentId), () =>
+    getAttachmentExtractedText(attachmentId),
+  )
 
   if (loading) {
     return (

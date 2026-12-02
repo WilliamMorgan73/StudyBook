@@ -13,8 +13,7 @@ import {
   type AIProvider,
   type AppSettingsUpdate,
 } from '@/lib/api'
-import { saveAppSettings } from '@/lib/queries'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, saveAppSettings, useApiQuery } from '@/lib/queries'
 
 const PROVIDERS: Record<
   AIProvider,
@@ -60,7 +59,7 @@ export function AISettingsPanel({
   settings: AISettingsState
   onSaved: (next: AISettingsState) => void
 }) {
-  const models = useAsync(() => listAIModels(), [])
+  const models = useApiQuery(queryKeys.aiModels, listAIModels)
   const [keyDraft, setKeyDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)

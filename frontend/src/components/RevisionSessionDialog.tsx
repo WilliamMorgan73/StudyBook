@@ -7,8 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getRevisionSession, updateRevisionSession } from '@/lib/api'
+import { queryKeys, useApiQuery } from '@/lib/queries'
 import { formatSessionWhen, weaknessLabel } from '@/lib/revision'
-import { useAsync } from '@/lib/useAsync'
 
 const WEAKNESS_STYLE = {
   Weak: 'text-destructive',
@@ -43,7 +43,10 @@ export function RevisionSessionDialog({
 }
 
 function RevisionSessionBody({ sessionId, onChanged }: { sessionId: number; onChanged: () => void }) {
-  const { data: session, loading, error, refetch } = useAsync(() => getRevisionSession(sessionId), [sessionId])
+  const { data: session, loading, error, refetch } = useApiQuery(
+    queryKeys.revisionSession(sessionId),
+    () => getRevisionSession(sessionId),
+  )
   const [saving, setSaving] = useState(false)
 
   if (loading) {

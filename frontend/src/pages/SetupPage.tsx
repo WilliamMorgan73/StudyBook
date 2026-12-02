@@ -236,7 +236,7 @@ function Setup({ settings }: { settings: AppSettings }) {
                 )}
                 {step.id === 'calendars' && (
                   <div className="h-full max-w-3xl overflow-y-auto pr-1">
-                    <CalendarFeedsSettings onChanged={() => {}} />
+                    <CalendarFeedsSettings />
                   </div>
                 )}
               </div>

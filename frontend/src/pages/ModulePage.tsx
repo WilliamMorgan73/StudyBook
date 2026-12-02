@@ -34,8 +34,7 @@ import { sameLayout, type LayoutItem } from '@/lib/dashboardLayout'
 import { MODULE_DEFAULT_LAYOUT, MODULE_WIDGETS, moduleBoard, type ModuleWidgetId } from '@/lib/moduleLayout'
 import { normalizeBanner } from '@/lib/moduleBanner'
 import { enter } from '@/lib/motion'
-import { saveAppSettings, useAppSettings, useYears } from '@/lib/queries'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, saveAppSettings, useApiQuery, useAppSettings, useYears } from '@/lib/queries'
 import { otherYearName } from '@/lib/years'
 
 /** How far ahead the Upcoming revision widget looks. */
@@ -60,16 +59,14 @@ function ModuleView({ id }: { id: number }) {
   const [checkCodeMatches, setCheckCodeMatches] = useState(false)
   const [bannerOpen, setBannerOpen] = useState(false)
   const [selectedDay, setSelectedDay] = useState(() => new Date())
-  const { data: module, error, loading, refetch } = useAsync(() => getModule(id), [id])
+  const { data: module, error, loading, refetch } = useApiQuery(queryKeys.module(id), () => getModule(id))
   const weekRange = useMemo(() => weekCalendarRange(new Date()), [])
   const upcomingRange = useMemo(() => upcomingRevisionRange(new Date()), [])
-  const weekSessions = useAsync(
-    () => listRevisionSessions({ moduleId: id, start: weekRange.start, end: weekRange.end }),
-    [id, weekRange],
-  )
-  const upcomingSessions = useAsync(
-    () => listRevisionSessions({ moduleId: id, start: upcomingRange.start, end: upcomingRange.end }),
-    [id, upcomingRange],
+  const weekFilter = { moduleId: id, start: weekRange.start, end: weekRange.end }
+  const weekSessions = useApiQuery(queryKeys.revisionSessions(weekFilter), () => listRevisionSessions(weekFilter))
+  const upcomingFilter = { moduleId: id, start: upcomingRange.start, end: upcomingRange.end }
+  const upcomingSessions = useApiQuery(queryKeys.revisionSessions(upcomingFilter), () =>
+    listRevisionSessions(upcomingFilter),
   )
   // Uncustomised modules (and Reset) use the user's default module layout, if they've set one.
   const appSettings = useAppSettings()
@@ -251,7 +248,6 @@ function ModuleView({ id }: { id: number }) {
           setSettingsOpen(false)
           refetch()
         }}
-        onLecturesChanged={refetch}
         onCodeSaved={() => setCheckCodeMatches(true)}
       />
       <LinkMatchingSeriesDialog

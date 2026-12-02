@@ -12,9 +12,9 @@ import { WidgetError } from '@/components/WidgetError'
 import { listDueFlashcards, reviewFlashcard } from '@/lib/api'
 import { CARD_OF_THE_DAY_CONFIG } from '@/lib/cardOfTheDay'
 import { FORGOTTEN_BELOW, formatInterval } from '@/lib/flashcards'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
 import { RATINGS } from '@/lib/study'
-import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 
 /**
@@ -26,12 +26,13 @@ export function CardOfTheDayWidget() {
   const [cfg] = useWidgetConfig(CARD_OF_THE_DAY_CONFIG)
   const { moduleColor, moduleName } = useOverview()
   const sample = useSampleData()
-  const due = useAsync(
+  const scope = cfg.moduleId === null ? {} : { moduleId: cfg.moduleId }
+  const due = useApiQuery(
+    withSample(sample, queryKeys.dueFlashcards(scope)),
     () =>
       sample
         ? Promise.resolve(sample.dueFlashcards.filter((c) => cfg.moduleId === null || c.module_id === cfg.moduleId))
-        : listDueFlashcards(cfg.moduleId === null ? {} : { moduleId: cfg.moduleId }),
-    [cfg.moduleId],
+        : listDueFlashcards(scope),
   )
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)

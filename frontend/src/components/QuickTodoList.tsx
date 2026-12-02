@@ -22,7 +22,7 @@ import {
   type QuickTodo,
 } from '@/lib/api'
 import { listItem } from '@/lib/motion'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
 
 function TodoRow({ todo, onChanged }: { todo: QuickTodo; onChanged: () => void }) {
@@ -96,12 +96,12 @@ export function QuickTodoList({ moduleId, modules = [] }: { moduleId?: number; m
   const [submitting, setSubmitting] = useState(false)
   const [hidden, setHidden] = useState<Category[]>(() => (moduleId === undefined ? readHidden() : []))
   const sample = useSampleData()
-  const todos = useAsync(
+  const todos = useApiQuery(
+    withSample(sample, queryKeys.quickTodos({ moduleId })),
     () =>
       sample
         ? Promise.resolve(sample.quickTodos.filter((t) => moduleId === undefined || t.module_id === moduleId))
         : listQuickTodos({ moduleId }),
-    [moduleId],
   )
 
   async function handleSubmit(e: FormEvent) {

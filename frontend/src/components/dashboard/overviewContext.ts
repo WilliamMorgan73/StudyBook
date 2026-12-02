@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 
 import type { OverviewCalendar } from '@/components/dashboard/useOverviewCalendar'
 import type { AppSettings, ModuleSummary, Year } from '@/lib/api'
-import type { AsyncState } from '@/lib/useAsync'
+import type { AsyncState } from '@/lib/queries'
 
 /** What Overview fetches once and every dashboard widget can read. */
 export interface OverviewData {

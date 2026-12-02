@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createQuickTodo, listQuickTodos, type ModuleSummary, type QuickTodo } from '@/lib/api'
+import { renderWithQuery } from '@/test/renderWithQuery'
 
 import { QuickTodoList } from './QuickTodoList'
 
@@ -27,7 +28,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 }))
 
 function renderList(props: Parameters<typeof QuickTodoList>[0]) {
-  return render(
+  return renderWithQuery(
     <MemoryRouter>
       <QuickTodoList {...props} />
     </MemoryRouter>,

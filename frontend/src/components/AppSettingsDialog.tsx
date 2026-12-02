@@ -41,14 +41,11 @@ export function AppSettingsDialog({
   settings,
   open,
   onOpenChange,
-  onCalendarChanged,
   initialCategory = 'appearance',
 }: {
   settings: AppSettings
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Personal events changed, so calendars showing busy time should refetch. */
-  onCalendarChanged?: () => void
   /** Where the dialog opens, e.g. Years from the Overview's "Manage years…". */
   initialCategory?: Category
 }) {
@@ -268,8 +265,8 @@ export function AppSettingsDialog({
             )}
             {category === 'calendars' && (
               <div className="space-y-8">
-                <CalendarFeedsSettings onChanged={() => onCalendarChanged?.()} />
-                <PersonalEventsSettings onChanged={() => onCalendarChanged?.()} />
+                <CalendarFeedsSettings />
+                <PersonalEventsSettings />
               </div>
             )}
 
