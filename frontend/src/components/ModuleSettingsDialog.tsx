@@ -12,10 +12,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { deleteModule, listModules, listYears, updateModule, type ModuleDetail } from '@/lib/api'
+import { deleteModule, updateModule, type ModuleDetail } from '@/lib/api'
 import { completedLabel, completionActionLabel, setModuleCompleted } from '@/lib/moduleCompletion'
+import { invalidateModules, useModules, useYears } from '@/lib/queries'
 import { deleteWithUndo } from '@/lib/undoToast'
-import { useAsync } from '@/lib/useAsync'
 import { creditCapOf } from '@/lib/years'
 
 type Category = 'general' | 'lectures'
@@ -46,8 +46,8 @@ export function ModuleSettingsDialog({
   const navigate = useNavigate()
   const [category, setCategory] = useState<Category>('general')
 
-  const { data: years } = useAsync(() => listYears(), [])
-  const { data: allModules } = useAsync(() => listModules(), [])
+  const { data: years } = useYears()
+  const { data: allModules } = useModules()
 
   const [name, setName] = useState(module.name)
   const [code, setCode] = useState(module.code ?? '')
@@ -98,6 +98,7 @@ export function ModuleSettingsDialog({
         color,
         ...(yearId !== null && yearId !== module.year_id ? { year_id: yearId } : {}),
       })
+      void invalidateModules()
       onChanged()
       if (newCode !== null && newCode !== module.code) onCodeSaved()
     } catch (err) {
@@ -114,6 +115,7 @@ export function ModuleSettingsDialog({
     setIdentityError(null)
     try {
       await setModuleCompleted(module.id, !completed)
+      void invalidateModules()
       onChanged()
     } catch (err) {
       setIdentityError(err instanceof Error ? err.message : 'Could not save changes.')
@@ -129,6 +131,7 @@ export function ModuleSettingsDialog({
     setIdentityError(null)
     try {
       await updateModule(module.id, { flashcards_paused: !paused })
+      void invalidateModules()
       onChanged()
     } catch (err) {
       setIdentityError(err instanceof Error ? err.message : 'Could not save changes.')
@@ -141,8 +144,12 @@ export function ModuleSettingsDialog({
     await deleteWithUndo({
       label: module.name,
       del: () => deleteModule(module.id),
-      onUndone: () => navigate(`/modules/${module.id}`),
+      onUndone: () => {
+        void invalidateModules()
+        navigate(`/modules/${module.id}`)
+      },
     })
+    void invalidateModules()
     navigate('/')
   }
 

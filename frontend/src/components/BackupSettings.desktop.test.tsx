@@ -31,7 +31,7 @@ describe('BackupSettings in the desktop shell', () => {
   afterEach(cleanup)
 
   it('shows where the backup was saved once the download finishes', () => {
-    render(<BackupSettings settings={SETTINGS} onChanged={vi.fn()} />)
+    render(<BackupSettings settings={SETTINGS} />)
     const link = screen.getByRole('link', { name: /download backup/i })
     link.addEventListener('click', (e) => e.preventDefault()) // jsdom can't navigate
     fireEvent.click(link)
@@ -44,7 +44,7 @@ describe('BackupSettings in the desktop shell', () => {
   })
 
   it('ignores other downloads, and says so when the save failed', () => {
-    render(<BackupSettings settings={SETTINGS} onChanged={vi.fn()} />)
+    render(<BackupSettings settings={SETTINGS} />)
 
     act(() => emit({ url: 'http://localhost:5173/uploads/x.pdf', path: '/tmp/x.pdf', success: true }))
     expect(screen.queryByRole('status')).toBeNull()
@@ -54,7 +54,7 @@ describe('BackupSettings in the desktop shell', () => {
   })
 
   it('opens the backup folder', async () => {
-    render(<BackupSettings settings={SETTINGS} onChanged={vi.fn()} />)
+    render(<BackupSettings settings={SETTINGS} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /open folder/i }))
 

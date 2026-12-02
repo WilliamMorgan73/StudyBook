@@ -11,7 +11,6 @@ import {
   getSavedBackups,
   restoreBackup,
   restoreSavedBackup,
-  updateAppSettings,
   type AppSettings,
   type AppSettingsUpdate,
   type RestoreResult,
@@ -21,17 +20,15 @@ import {
 import { formatBackupDate, formatBytes, savedBackupLabel, summarizeCounts } from '@/lib/backup'
 import { formatSyncedAgo } from '@/lib/calendarFeeds'
 import { isDesktop, onDownloadFinished, openFolder, type DownloadFinished } from '@/lib/desktop'
+import { saveAppSettings } from '@/lib/queries'
 import { useAsync } from '@/lib/useAsync'
 
 /** Settings → Data: automatic backups, download a backup, or restore one (uploaded or saved). */
 export function BackupSettings({
   settings,
-  onChanged,
   onRestored,
 }: {
   settings: AppSettings
-  /** App settings changed. */
-  onChanged: () => void
   onRestored?: () => void
 }) {
   const location = useAsync(() => getDataLocation(), [])
@@ -54,7 +51,7 @@ export function BackupSettings({
         </p>
         <DownloadBackup />
       </div>
-      <AutomaticBackups settings={settings} onChanged={onChanged} saved={saved.data} />
+      <AutomaticBackups settings={settings} saved={saved.data} />
       <RestoreBackup onRestored={onRestored} saved={saved.data?.backups} />
     </div>
   )
@@ -68,15 +65,13 @@ const KEEP_OPTIONS = [3, 7, 14, 30]
 
 /**
  * The scheduled backups the server writes to the backup folder (`services/auto_backup.py`). Choices
- * save straight away; they're local state so quick changes don't wait on the settings refetch.
+ * save straight away; they're local state so quick changes don't wait on the save.
  */
 function AutomaticBackups({
   settings,
-  onChanged,
   saved,
 }: {
   settings: AppSettings
-  onChanged: () => void
   saved: SavedBackups | null
 }) {
   const [draft, setDraft] = useState({
@@ -88,8 +83,7 @@ function AutomaticBackups({
 
   async function save(next: typeof draft, change: AppSettingsUpdate) {
     setDraft(next)
-    await updateAppSettings(change)
-    onChanged()
+    await saveAppSettings(change)
   }
 
   const intervalOptions = withCurrent(INTERVAL_OPTIONS, draft.intervalDays, (days) => `Every ${days} days`)

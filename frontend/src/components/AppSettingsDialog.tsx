@@ -16,8 +16,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { pickAISettings, type AISettingsState } from '@/lib/ai'
-import { updateAppSettings, type AppSettings, type Skin, type TableAlignment, type ThemeMode } from '@/lib/api'
+import { type AppSettings, type Skin, type TableAlignment, type ThemeMode } from '@/lib/api'
 import { DEFAULT_KEYBINDS, KEYBIND_ACTIONS, type EditorKeybinds } from '@/lib/keybinds'
+import { saveAppSettings } from '@/lib/queries'
 import { applyTheme, SKINS } from '@/lib/theme'
 
 export type SettingsCategory = 'appearance' | 'general' | 'years' | 'keybinds' | 'calendars' | 'ai' | 'data'
@@ -40,30 +41,24 @@ export function AppSettingsDialog({
   settings,
   open,
   onOpenChange,
-  onChanged,
   onCalendarChanged,
-  onYearsChanged,
   initialCategory = 'appearance',
 }: {
   settings: AppSettings
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** App settings changed. */
-  onChanged: () => void
   /** Personal events changed, so calendars showing busy time should refetch. */
   onCalendarChanged?: () => void
-  /** Years were added, changed, reordered or deleted, so anything showing them should refetch. */
-  onYearsChanged?: () => void
   /** Where the dialog opens, e.g. Years from the Overview's "Manage years…". */
   initialCategory?: Category
 }) {
   const navigate = useNavigate()
   const [category, setCategory] = useState<Category>(initialCategory)
   // Drafts for the fields that commit on save/blur rather than on click. Everything else reads
-  // straight from `settings`, which the parent refetches (in place) after each change.
+  // straight from `settings`, which each save updates in place (`lib/queries.ts::saveAppSettings`).
   const [fontSizeDraft, setFontSizeDraft] = useState(String(settings.note_font_size))
   // Theme mode and skin are applied together, so each click must pair with the latest pick of the
-  // other, not the `settings` prop, which lags until the refetch lands (skin-then-mode clicked
+  // other, not the `settings` prop, which lags until the save lands (skin-then-mode clicked
   // quickly would otherwise re-apply the old skin).
   const [themeMode, setThemeMode] = useState(settings.theme_mode)
   const [skin, setSkin] = useState(settings.skin)
@@ -73,9 +68,8 @@ export function AppSettingsDialog({
     code: settings.keybind_code,
     wikilink: settings.keybind_wikilink,
   }
-  // Like appearance, AI settings stay local (seeded from the prop) instead of going through
-  // `onChanged`, so saving a key doesn't remount the dialog. Unlike appearance it isn't re-seeded
-  // on open (the prop is stale after a save); the panel keeps it current from each PATCH response.
+  // Like appearance, AI settings stay local (seeded from the prop). Unlike appearance it isn't
+  // re-seeded on open; the panel keeps it current from each PATCH response.
   const [aiSettings, setAISettings] = useState<AISettingsState>(() => pickAISettings(settings))
 
   // Reset the category and drafts each time the dialog opens (not on every settings refetch,
@@ -94,41 +88,35 @@ export function AppSettingsDialog({
   async function handleThemeMode(mode: ThemeMode) {
     setThemeMode(mode)
     applyTheme(mode, skin)
-    await updateAppSettings({ theme_mode: mode })
-    onChanged()
+    await saveAppSettings({ theme_mode: mode })
   }
 
   async function handleSkin(nextSkin: Skin) {
     setSkin(nextSkin)
     applyTheme(themeMode, nextSkin)
-    await updateAppSettings({ skin: nextSkin })
-    onChanged()
+    await saveAppSettings({ skin: nextSkin })
   }
 
   async function handleResetModuleLayout() {
-    await updateAppSettings({ default_module_layout: null })
-    onChanged()
+    await saveAppSettings({ default_module_layout: null })
   }
 
   async function handleTableAlignment(next: TableAlignment) {
-    await updateAppSettings({ table_alignment: next })
-    onChanged()
+    await saveAppSettings({ table_alignment: next })
   }
 
   async function handleFontSizeCommit() {
     const clamped = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Number(fontSizeDraft) || settings.note_font_size))
     setFontSizeDraft(String(clamped))
     if (clamped === settings.note_font_size) return
-    await updateAppSettings({ note_font_size: clamped })
-    onChanged()
+    await saveAppSettings({ note_font_size: clamped })
   }
 
   async function handleKeybind(action: keyof EditorKeybinds, combo: string) {
     const field = (
       { bold: 'keybind_bold', italic: 'keybind_italic', code: 'keybind_code', wikilink: 'keybind_wikilink' } as const
     )[action]
-    await updateAppSettings({ [field]: combo })
-    onChanged()
+    await saveAppSettings({ [field]: combo })
   }
 
   return (
@@ -276,13 +264,7 @@ export function AppSettingsDialog({
             )}
 
             {category === 'years' && (
-              <YearsSettings
-                currentYearId={settings.current_year_id}
-                onChanged={() => {
-                  onYearsChanged?.()
-                  onChanged()
-                }}
-              />
+              <YearsSettings currentYearId={settings.current_year_id} />
             )}
             {category === 'calendars' && (
               <div className="space-y-8">
@@ -293,7 +275,7 @@ export function AppSettingsDialog({
 
             {category === 'ai' && <AISettingsPanel settings={aiSettings} onSaved={setAISettings} />}
 
-            {category === 'data' && <BackupSettings settings={settings} onChanged={onChanged} />}
+            {category === 'data' && <BackupSettings settings={settings} />}
           </motion.div>
         </div>
       </DialogContent>

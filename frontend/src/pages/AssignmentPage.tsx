@@ -16,7 +16,6 @@ import { ServerOfflineState } from '@/components/ServerOfflineState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
-  getAppSettings,
   getAssignment,
   getModule,
   isNotFound,
@@ -29,6 +28,7 @@ import {
 } from '@/lib/api'
 import { examEndsAt } from '@/lib/exam'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
+import { useAppSettings } from '@/lib/queries'
 import { useAsync } from '@/lib/useAsync'
 
 function formatDate(iso: string) {
@@ -54,7 +54,7 @@ export function AssignmentPage() {
   const id = Number(assignmentId)
   const { data: assignment, error, loading, refetch } = useAsync(() => getAssignment(id), [id])
   const { data: module, refetch: refetchModule } = useAsync(() => getModule(Number(moduleId)), [moduleId])
-  const { data: appSettings, refetch: refetchAppSettings } = useAsync(() => getAppSettings(), [])
+  const { data: appSettings, refetch: refetchAppSettings } = useAppSettings()
 
   if (loading && !assignment) {
     return (

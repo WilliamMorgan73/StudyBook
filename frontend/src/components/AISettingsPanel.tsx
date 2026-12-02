@@ -10,10 +10,10 @@ import { aiErrorMessage, pickAISettings, type AISettingsState } from '@/lib/ai'
 import {
   listAIModels,
   testAIConnection,
-  updateAppSettings,
   type AIProvider,
   type AppSettingsUpdate,
 } from '@/lib/api'
+import { saveAppSettings } from '@/lib/queries'
 import { useAsync } from '@/lib/useAsync'
 
 const PROVIDERS: Record<
@@ -75,7 +75,7 @@ export function AISettingsPanel({
     setSaveError(null)
     setTest({ status: 'idle' })
     try {
-      onSaved(pickAISettings(await updateAppSettings(update)))
+      onSaved(pickAISettings(await saveAppSettings(update)))
       return true
     } catch (error) {
       setSaveError(aiErrorMessage(error))

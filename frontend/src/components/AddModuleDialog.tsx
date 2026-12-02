@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createModule, type ModuleSummary } from '@/lib/api'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
+import { invalidateModules } from '@/lib/queries'
 
 export function AddModuleDialog({
   onCreated,
@@ -22,7 +23,8 @@ export function AddModuleDialog({
   defaultOpen = false,
   onOpenChange,
 }: {
-  onCreated: (module: ModuleSummary) => void
+  /** After the module is created; the module list refetches on its own. */
+  onCreated?: (module: ModuleSummary) => void
   /** What opens the dialog; null for none (opened with `defaultOpen` instead, e.g. from the command palette). */
   trigger?: ReactNode | null
   defaultOpen?: boolean
@@ -69,7 +71,8 @@ export function AddModuleDialog({
         credits: credits ? Number(credits) : null,
         color,
       })
-      onCreated(created)
+      void invalidateModules()
+      onCreated?.(created)
       setOpen(false)
       reset()
       if (created.code) setCreated(created)
@@ -160,9 +163,7 @@ export function AddModuleDialog({
         moduleId={created?.id ?? null}
         code={created?.code ?? null}
         onClose={() => setCreated(null)}
-        onLinked={() => {
-          if (created) onCreated(created)
-        }}
+        onLinked={() => void invalidateModules()}
       />
     </Dialog>
   )

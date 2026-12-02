@@ -1,5 +1,5 @@
-import { ApiError, getAppSettings, type AppSettings } from '@/lib/api'
-import { useAsync } from '@/lib/useAsync'
+import { ApiError, type AppSettings } from '@/lib/api'
+import { useAppSettings } from '@/lib/queries'
 
 /** Where AI actions point the student when no key is set. */
 export const AI_SETTINGS_HINT = 'Add an API key in Settings → AI Integration to use this.'
@@ -19,7 +19,7 @@ export function aiErrorMessage(error: unknown): string {
 
 /** Whether AI actions can run: `null` while loading, then `ai_enabled` from settings. */
 export function useAIEnabled(): boolean | null {
-  const { data, error } = useAsync(() => getAppSettings(), [])
+  const { data, error } = useAppSettings()
   if (error) return false
   return data ? data.ai_enabled : null
 }

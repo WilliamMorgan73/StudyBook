@@ -120,7 +120,7 @@ export function ModulesWidget() {
             )}
             {showAddTile && (
               <motion.div variants={fadeUp} whileHover={{ y: -2 }}>
-                <AddModuleDialog onCreated={modules.refetch} trigger={<AddModuleTile />} />
+                <AddModuleDialog trigger={<AddModuleTile />} />
               </motion.div>
             )}
           </motion.div>

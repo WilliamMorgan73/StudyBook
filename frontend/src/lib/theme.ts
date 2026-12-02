@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
-import { getAppSettings, type Skin, type ThemeMode } from '@/lib/api'
-import { useAsync } from '@/lib/useAsync'
+import { type Skin, type ThemeMode } from '@/lib/api'
+import { useAppSettings } from '@/lib/queries'
 
 export const SKINS: { id: Skin; label: string; swatch: { bg: string; fg: string; accent: string } }[] = [
   { id: 'default', label: 'Default', swatch: { bg: 'oklch(0.98 0 0)', fg: 'oklch(0.145 0 0)', accent: 'oklch(0.205 0 0)' } },
@@ -24,7 +24,7 @@ export function applyTheme(mode: ThemeMode, skin: Skin) {
 
 /** Applies the persisted theme on load, and keeps "system" mode in sync with OS changes. */
 export function useApplyTheme() {
-  const { data } = useAsync(() => getAppSettings(), [])
+  const { data } = useAppSettings()
 
   useEffect(() => {
     if (!data) return

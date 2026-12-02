@@ -20,10 +20,6 @@ import { pickAISettings, type AISettingsState } from '@/lib/ai'
 import {
   createModule,
   deleteModule,
-  getAppSettings,
-  listModules,
-  listYears,
-  updateAppSettings,
   updateYear,
   type AppSettings,
   type ModuleSummary,
@@ -42,8 +38,8 @@ import {
   type LayoutItem,
 } from '@/lib/dashboardLayout'
 import { MODULE_DEFAULT_LAYOUT, MODULE_LAYOUT_PRESETS, MODULE_WIDGETS, moduleBoard } from '@/lib/moduleLayout'
+import { saveAppSettings, useAppSettings, useModules, useYears } from '@/lib/queries'
 import { applyTheme, SKINS } from '@/lib/theme'
-import { useAsync } from '@/lib/useAsync'
 import { currentYear } from '@/lib/years'
 import { cn } from '@/lib/utils'
 import { deleteWithUndo } from '@/lib/undoToast'
@@ -94,8 +90,8 @@ const STEPS: { id: StepId; label: string; title: string; intro: string }[] = [
  * can be skipped, and so can the whole thing. Finishing (or skipping) marks setup complete, which
  * stops App redirecting here.
  */
-export function SetupPage({ onFinished }: { onFinished: () => Promise<void> }) {
-  const settings = useAsync(() => getAppSettings(), [])
+export function SetupPage() {
+  const settings = useAppSettings()
 
   if (!settings.data) {
     if (settings.error) {
@@ -119,15 +115,15 @@ export function SetupPage({ onFinished }: { onFinished: () => Promise<void> }) {
       </div>
     )
   }
-  return <Setup settings={settings.data} onFinished={onFinished} />
+  return <Setup settings={settings.data} />
 }
 
-function Setup({ settings, onFinished }: { settings: AppSettings; onFinished: () => Promise<void> }) {
+function Setup({ settings }: { settings: AppSettings }) {
   const navigate = useNavigate()
   const [stepIndex, setStepIndex] = useState(0)
   const [finishing, setFinishing] = useState(false)
   const [restoreOpen, setRestoreOpen] = useState(false)
-  const modules = useAsync(() => listModules(), [])
+  const modules = useModules()
   const step = STEPS[stepIndex]
   const last = stepIndex === STEPS.length - 1
   // The first module's colour tints the layout previews, so they look like that module's page.
@@ -136,8 +132,8 @@ function Setup({ settings, onFinished }: { settings: AppSettings; onFinished: ()
   async function finish() {
     setFinishing(true)
     try {
-      await updateAppSettings({ setup_completed: true })
-      await onFinished()
+      // Puts it in the cache App reads, so the redirect back to setup stops.
+      await saveAppSettings({ setup_completed: true })
       navigate('/', { replace: true })
     } finally {
       setFinishing(false)
@@ -278,7 +274,7 @@ function AppearanceStep({ settings }: { settings: AppSettings }) {
     setThemeMode(mode)
     setSkin(nextSkin)
     applyTheme(mode, nextSkin)
-    void updateAppSettings({ theme_mode: mode, skin: nextSkin })
+    void saveAppSettings({ theme_mode: mode, skin: nextSkin })
   }
 
   return (
@@ -320,7 +316,7 @@ function AppearanceStep({ settings }: { settings: AppSettings }) {
 
 /** The year new modules go into (the current one): its name and credit cap, saved on blur. */
 function FirstYearFields({ currentYearId }: { currentYearId: number | null }) {
-  const years = useAsync(() => listYears(), [])
+  const years = useYears()
   const year = currentYear(years.data, { current_year_id: currentYearId })
   if (!year) return <Skeleton className="h-16 w-full" />
   // Keyed on the saved values, so the drafts reset after each save.
@@ -548,7 +544,7 @@ function LayoutStep({ page, settings, accent }: { page: 'module' | 'overview'; s
     // The built-in layout is stored as null, so later changes to it reach this user too.
     const value = sameLayout(layout, builtIn) ? null : layout
     try {
-      await updateAppSettings(page === 'module' ? { default_module_layout: value } : { dashboard_layout: value })
+      await saveAppSettings(page === 'module' ? { default_module_layout: value } : { dashboard_layout: value })
     } catch {
       setChosen(previous)
       setError("Couldn't save that layout. Try again.")

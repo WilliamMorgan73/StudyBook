@@ -23,12 +23,9 @@ import { ServerOfflineState } from '@/components/ServerOfflineState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
-  getAppSettings,
-  listYears,
   getModule,
   isNotFound,
   listRevisionSessions,
-  updateAppSettings,
   updateModule,
   updateRevisionSession,
   type RevisionSession,
@@ -37,6 +34,7 @@ import { sameLayout, type LayoutItem } from '@/lib/dashboardLayout'
 import { MODULE_DEFAULT_LAYOUT, MODULE_WIDGETS, moduleBoard, type ModuleWidgetId } from '@/lib/moduleLayout'
 import { normalizeBanner } from '@/lib/moduleBanner'
 import { enter } from '@/lib/motion'
+import { saveAppSettings, useAppSettings, useYears } from '@/lib/queries'
 import { useAsync } from '@/lib/useAsync'
 import { otherYearName } from '@/lib/years'
 
@@ -74,8 +72,8 @@ function ModuleView({ id }: { id: number }) {
     [id, upcomingRange],
   )
   // Uncustomised modules (and Reset) use the user's default module layout, if they've set one.
-  const appSettings = useAsync(() => getAppSettings(), [])
-  const years = useAsync(() => listYears(), [])
+  const appSettings = useAppSettings()
+  const years = useYears()
   const board = useMemo(() => moduleBoard(appSettings.data?.default_module_layout ?? null), [appSettings.data])
   const [savingDefault, setSavingDefault] = useState(false)
   const editor = useLayoutEditor(board, module?.dashboard_layout ?? null, async (layout) => {
@@ -88,8 +86,7 @@ function ModuleView({ id }: { id: number }) {
   async function makeDefault() {
     setSavingDefault(true)
     try {
-      await updateAppSettings({ default_module_layout: sameLayout(layout, MODULE_DEFAULT_LAYOUT) ? null : layout })
-      await appSettings.refetch()
+      await saveAppSettings({ default_module_layout: sameLayout(layout, MODULE_DEFAULT_LAYOUT) ? null : layout })
     } finally {
       setSavingDefault(false)
     }
