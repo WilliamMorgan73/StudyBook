@@ -1,4 +1,4 @@
-import { ArrowLeft, Code2, FileText, Layers, RotateCcw, ScrollText, Settings as SettingsIcon, SquarePlus } from 'lucide-react'
+import { ArrowLeft, Code2, Columns2, FileText, Layers, RotateCcw, ScrollText, Settings as SettingsIcon, SquarePlus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/ErrorState'
 import { FlashcardBrowser } from '@/components/flashcards/FlashcardBrowser'
 import { GenerateFlashcardsDialog } from '@/components/GenerateFlashcardsDialog'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/components/MarkdownEditor'
+import { MaterialPane } from '@/components/MaterialPane'
 import { PageHeader } from '@/components/PageHeader'
 import { ServerOfflineState } from '@/components/ServerOfflineState'
 import { StudySession } from '@/components/StudySession'
@@ -16,7 +17,9 @@ import { SubmoduleLectures } from '@/components/SubmoduleLectures'
 import { SubmoduleSummary, SummarizeDialog } from '@/components/SubmoduleSummary'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   deleteSubmodule,
   getModule,
@@ -30,8 +33,20 @@ import {
   type SubmoduleDetail,
 } from '@/lib/api'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
+import {
+  defaultView,
+  loadMaterialPane,
+  MAX_MATERIAL_SIZE,
+  MIN_MATERIAL_SIZE,
+  saveMaterialPane,
+  type MaterialPaneState,
+} from '@/lib/materialPane'
 import { deleteWithUndo } from '@/lib/undoToast'
 import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+
+/** Below this width the notes and the material pane are tabs instead of side by side. */
+const NARROW_QUERY = '(max-width: 899px)'
 
 export function SubmodulePage() {
   const { moduleId, submoduleId } = useParams()
@@ -145,6 +160,26 @@ function SubmoduleView({
   const [summarizeOpen, setSummarizeOpen] = useState(false)
   const editorRef = useRef<MarkdownEditorHandle>(null)
 
+  // The lecture material pane (#149), remembered per topic.
+  const [pane, setPane] = useState<MaterialPaneState>(() => loadMaterialPane(submodule.id))
+  const narrow = useMediaQuery(NARROW_QUERY)
+  const [narrowTab, setNarrowTab] = useState<'notes' | 'material'>('material')
+
+  function updatePane(patch: Partial<MaterialPaneState>) {
+    setPane((current) => {
+      const next = { ...current, ...patch }
+      saveMaterialPane(submodule.id, next)
+      return next
+    })
+  }
+
+  function openBeside(attachmentId: number) {
+    const attachment = submodule.attachments.find((a) => a.id === attachmentId)
+    updatePane({ open: true, attachmentId, ...(attachment && { view: defaultView(attachment.kind) }) })
+    setNarrowTab('material')
+    setPdfOpen(false)
+  }
+
   // Resolves once the refetched Submodule lists the new Attachment, so an embed of it renders
   // straight away instead of as "missing".
   async function uploadToNote(file: File) {
@@ -203,8 +238,131 @@ function SubmoduleView({
     }
   }
 
+  const notes = (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-8 py-10">
+      {module && <SubmoduleLectures lectures={module.lectures} submoduleId={id} />}
+      <SubmoduleSummary submodule={submodule} aiEnabled={appSettings?.ai_enabled} onRegenerate={openSummarize} />
+      <MarkdownEditor
+        ref={editorRef}
+        value={content}
+        onChange={updateContent}
+        onBlur={saveContent}
+        onCommit={saveContent}
+        attachments={submodule.attachments}
+        foldStorageKey={`submodule:${submodule.id}`}
+        onUploadFile={uploadToNote}
+        sourceMode={sourceMode}
+        placeholder="Start writing…"
+        minHeight="70vh"
+        onNavigateWikilink={handleNavigateWikilink}
+        fontSize={appSettings?.note_font_size}
+        tableAlign={appSettings?.table_alignment}
+        keybinds={
+          appSettings
+            ? {
+                bold: appSettings.keybind_bold,
+                italic: appSettings.keybind_italic,
+                code: appSettings.keybind_code,
+                wikilink: appSettings.keybind_wikilink,
+              }
+            : DEFAULT_KEYBINDS
+        }
+      />
+    </main>
+  )
+
+  // The Files and Flashcards buttons float over the notes: over the page, or inside the notes pane
+  // when the material is open, so they never cover the material.
+  const fabs = (position: 'fixed' | 'absolute') => (
+    <div className={`${position} right-6 bottom-6 z-10 flex flex-col gap-3`}>
+      <Button
+        size="icon-lg"
+        variant="secondary"
+        className="rounded-full shadow-lg"
+        aria-label="Files"
+        onClick={() => setPdfOpen(true)}
+      >
+        <FileText />
+      </Button>
+      <Button
+        size="icon-lg"
+        className="rounded-full shadow-lg"
+        aria-label="Flashcards"
+        onClick={() => setFlashcardsOpen(true)}
+      >
+        <Layers />
+      </Button>
+    </div>
+  )
+
+  const material = (
+    <MaterialPane
+      attachments={submodule.attachments}
+      state={pane}
+      onStateChange={updatePane}
+      onInsert={(text) => editorRef.current?.insertText(text)}
+      upload={uploadToNote}
+      onClose={() => updatePane({ open: false })}
+    />
+  )
+
+  // Each side scrolls on its own; the page itself doesn't.
+  const notesPane = (
+    <div className="relative h-full">
+      <div className="h-full overflow-y-auto">{notes}</div>
+      {fabs('absolute')}
+    </div>
+  )
+
+  const materialLayout = narrow ? (
+    <Tabs
+      value={narrowTab}
+      onValueChange={(value) => setNarrowTab(value as 'notes' | 'material')}
+      className="min-h-0 flex-1 gap-0"
+    >
+      <TabsList className="mx-4 my-2 shrink-0">
+        <TabsTrigger value="notes">Notes</TabsTrigger>
+        <TabsTrigger value="material">Material</TabsTrigger>
+      </TabsList>
+      {/* Both stay mounted so "Copy into notes" can reach the editor from the Material tab. */}
+      <TabsContent value="notes" forceMount className="min-h-0 flex-1 data-[state=inactive]:hidden">
+        {notesPane}
+      </TabsContent>
+      <TabsContent value="material" forceMount className="min-h-0 flex-1 data-[state=inactive]:hidden">
+        {material}
+      </TabsContent>
+    </Tabs>
+  ) : (
+    <ResizablePanelGroup
+      orientation="horizontal"
+      className="min-h-0 flex-1"
+      defaultLayout={{ material: pane.size, notes: 100 - pane.size }}
+      onLayoutChanged={(layout) => {
+        if (layout.material !== undefined) updatePane({ size: layout.material })
+      }}
+    >
+      {pane.side === 'left' && (
+        <>
+          <ResizablePanel id="material" minSize={`${MIN_MATERIAL_SIZE}%`} maxSize={`${MAX_MATERIAL_SIZE}%`}>
+            {material}
+          </ResizablePanel>
+          <ResizableHandle withHandle />
+        </>
+      )}
+      <ResizablePanel id="notes">{notesPane}</ResizablePanel>
+      {pane.side === 'right' && (
+        <>
+          <ResizableHandle withHandle />
+          <ResizablePanel id="material" minSize={`${MIN_MATERIAL_SIZE}%`} maxSize={`${MAX_MATERIAL_SIZE}%`}>
+            {material}
+          </ResizablePanel>
+        </>
+      )}
+    </ResizablePanelGroup>
+  )
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
+    <div className={`flex h-full flex-col ${pane.open ? 'overflow-hidden' : 'overflow-y-auto'}`}>
       <PageHeader
         left={
           <>
@@ -258,6 +416,18 @@ function SubmoduleView({
                 <ScrollText /> Summarize
               </AIActionButton>
             )}
+            <Button
+              variant={pane.open ? 'secondary' : 'ghost'}
+              size="sm"
+              aria-pressed={pane.open}
+              title="Read the lecture material beside your notes"
+              onClick={() => {
+                updatePane({ open: !pane.open })
+                setNarrowTab('material')
+              }}
+            >
+              <Columns2 /> Side by side
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => editorRef.current?.openBlockDialog()}>
               <SquarePlus /> Insert
             </Button>
@@ -275,56 +445,9 @@ function SubmoduleView({
         }
       />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-8 py-10">
-        {module && <SubmoduleLectures lectures={module.lectures} submoduleId={id} />}
-        <SubmoduleSummary submodule={submodule} aiEnabled={appSettings?.ai_enabled} onRegenerate={openSummarize} />
-        <MarkdownEditor
-          ref={editorRef}
-          value={content}
-          onChange={updateContent}
-          onBlur={saveContent}
-          onCommit={saveContent}
-          attachments={submodule.attachments}
-          foldStorageKey={`submodule:${submodule.id}`}
-          onUploadFile={uploadToNote}
-          sourceMode={sourceMode}
-          placeholder="Start writing…"
-          minHeight="70vh"
-          onNavigateWikilink={handleNavigateWikilink}
-          fontSize={appSettings?.note_font_size}
-          tableAlign={appSettings?.table_alignment}
-          keybinds={
-            appSettings
-              ? {
-                  bold: appSettings.keybind_bold,
-                  italic: appSettings.keybind_italic,
-                  code: appSettings.keybind_code,
-                  wikilink: appSettings.keybind_wikilink,
-                }
-              : DEFAULT_KEYBINDS
-          }
-        />
-      </main>
+      {pane.open ? materialLayout : notes}
 
-      <div className="fixed right-6 bottom-6 flex flex-col gap-3">
-        <Button
-          size="icon-lg"
-          variant="secondary"
-          className="rounded-full shadow-lg"
-          aria-label="Files"
-          onClick={() => setPdfOpen(true)}
-        >
-          <FileText />
-        </Button>
-        <Button
-          size="icon-lg"
-          className="rounded-full shadow-lg"
-          aria-label="Flashcards"
-          onClick={() => setFlashcardsOpen(true)}
-        >
-          <Layers />
-        </Button>
-      </div>
+      {!pane.open && fabs('fixed')}
 
       <SummarizeDialog
         submodule={submodule}
@@ -356,6 +479,7 @@ function SubmoduleView({
             attachments={submodule.attachments}
             upload={(file) => uploadSubmoduleAttachment(id, file)}
             onChanged={refetch}
+            onOpenBeside={openBeside}
           />
         </DialogContent>
       </Dialog>
