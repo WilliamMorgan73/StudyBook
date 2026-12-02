@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { OverviewContext, type OverviewData } from '@/components/dashboard/overviewContext'
 import { PredictedClassWidget } from '@/components/dashboard/PredictedClassWidget'
 import { WidgetInstanceContext } from '@/components/dashboard/widgetInstance'
 import type { Assignment, ModuleSummary, Year } from '@/lib/api'
+import { renderWithQuery } from '@/test/renderWithQuery'
 
 const shell = vi.hoisted(() => ({ assignments: [] as Partial<Assignment>[] }))
 vi.mock('@/lib/api', async (original) => ({
@@ -34,7 +35,7 @@ const graded = (moduleId: number, weight: number, score: number): Partial<Assign
 function renderWidget(years: Year[], modules: ModuleSummary[], config = {}) {
   const loaded = { data: modules, error: null, loading: false, refetch: async () => {} }
   const data = { modules: loaded, allModules: loaded, years } as unknown as OverviewData
-  render(
+  renderWithQuery(
     <OverviewContext value={data}>
       <WidgetInstanceContext value={{ id: 'p', config, setConfig: () => {} }}>
         <PredictedClassWidget />

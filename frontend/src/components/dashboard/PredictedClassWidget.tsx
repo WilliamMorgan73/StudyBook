@@ -10,8 +10,8 @@ import { listAssignments, type Assignment } from '@/lib/api'
 import { classLabel, DEGREE_CLASSES, PREDICTED_CLASS_CONFIG, type DegreeClass } from '@/lib/gradeTarget'
 import { moduleStanding } from '@/lib/grades'
 import { predictDegree, type Prediction } from '@/lib/prediction'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
-import { useAsync } from '@/lib/useAsync'
 
 /** A mark to one decimal place: what's shown and what's classed, so "60%" is never a 2:2. */
 const mark = (n: number) => Math.round(n * 10) / 10
@@ -29,7 +29,8 @@ export function PredictedClassWidget() {
   const [cfg] = useWidgetConfig(PREDICTED_CLASS_CONFIG)
   const { years, allModules } = useOverview()
   const sample = useSampleData()
-  const assignments = useAsync(
+  const assignments = useApiQuery(
+    withSample(sample, queryKeys.assignments),
     () =>
       sample
         ? Promise.resolve([
@@ -37,7 +38,6 @@ export function PredictedClassWidget() {
             ...sample.upcomingAssignments.filter((a) => a.module_id !== sample.module.id),
           ])
         : listAssignments(),
-    [],
   )
 
   const prediction = useMemo(() => {

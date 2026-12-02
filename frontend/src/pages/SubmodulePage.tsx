@@ -31,14 +31,17 @@ import {
 } from '@/lib/api'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
 import { deleteWithUndo } from '@/lib/undoToast'
-import { useAppSettings } from '@/lib/queries'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
 
 export function SubmodulePage() {
   const { moduleId, submoduleId } = useParams()
   const id = Number(submoduleId)
-  const { data: module, refetch: refetchModule } = useAsync(() => getModule(Number(moduleId)), [moduleId])
-  const { data: submodule, error, loading, refetch: refetchSubmodule } = useAsync(() => getSubmodule(id), [id])
+  const { data: module, refetch: refetchModule } = useApiQuery(queryKeys.module(Number(moduleId)), () =>
+    getModule(Number(moduleId)),
+  )
+  const { data: submodule, error, loading, refetch: refetchSubmodule } = useApiQuery(queryKeys.submodule(id), () =>
+    getSubmodule(id),
+  )
   const { data: appSettings, refetch: refetchAppSettings } = useAppSettings()
 
   if (loading) {

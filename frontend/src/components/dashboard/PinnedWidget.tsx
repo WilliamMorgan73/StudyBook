@@ -47,8 +47,8 @@ import {
   type PinIcon,
   type PinnedTile,
 } from '@/lib/pinned'
+import { queryKeys, useApiQuery } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
-import { useAsync } from '@/lib/useAsync'
 import { useElementSize } from '@/lib/useElementSize'
 
 const ICONS: Record<PinIcon, ComponentType<{ className?: string }>> = {
@@ -73,8 +73,8 @@ function useExisting(tiles: readonly PinnedTile[]): Existing {
   const sample = useSampleData()
   const needTopics = !sample && tiles.some((t) => t.kind === 'topic')
   const needAssignments = !sample && tiles.some((t) => t.kind === 'assignment')
-  const topics = useAsync(() => (needTopics ? listSubmodulesIndex() : Promise.resolve(null)), [needTopics])
-  const assignments = useAsync(() => (needAssignments ? listAssignments() : Promise.resolve(null)), [needAssignments])
+  const topics = useApiQuery(queryKeys.submodulesIndex, () => listSubmodulesIndex(), { enabled: needTopics })
+  const assignments = useApiQuery(queryKeys.assignments, listAssignments, { enabled: needAssignments })
   return useMemo(
     () =>
       sample
@@ -191,7 +191,9 @@ function AddAppItem({ onAdd }: { onAdd: (tile: PinnedTile) => void }) {
   const { modules } = useOverview()
   const [moduleId, setModuleId] = useState<string>('')
   const [item, setItem] = useState<string>('module')
-  const detail = useAsync(() => (moduleId ? getModule(Number(moduleId)) : Promise.resolve(null)), [moduleId])
+  const detail = useApiQuery(queryKeys.module(Number(moduleId)), () => getModule(Number(moduleId)), {
+    enabled: Boolean(moduleId),
+  })
   const mod = modules.data?.find((m) => String(m.id) === moduleId)
 
   function add() {

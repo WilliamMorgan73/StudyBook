@@ -20,8 +20,8 @@ import { WidgetError } from '@/components/WidgetError'
 import { listDueFlashcards, listRevisionSessions, listUpcomingAssignments, updateRevisionSession } from '@/lib/api'
 import { filterModules, MODULES_SHOWN_LABELS, MODULES_WIDGET_CONFIG, type ModulesShown } from '@/lib/moduleCompletion'
 import { enter, fadeUp, stagger } from '@/lib/motion'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { revisionSessionUrl } from '@/lib/revision'
-import { useAsync } from '@/lib/useAsync'
 import { useSampleData } from '@/lib/sampleData'
 import { creditCapOf } from '@/lib/years'
 
@@ -32,9 +32,8 @@ export function UpcomingWidget() {
   const { moduleName, currentYear } = useOverview()
   const sample = useSampleData()
   const yearId = currentYear?.id ?? null
-  const assignments = useAsync(
-    () => (sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(UPCOMING_LIMIT, yearId)),
-    [yearId],
+  const assignments = useApiQuery(withSample(sample, queryKeys.upcomingAssignments(UPCOMING_LIMIT, yearId)), () =>
+    sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(UPCOMING_LIMIT, yearId),
   )
 
   return (
@@ -159,14 +158,14 @@ function startOfToday() {
 export function RevisionTodayWidget() {
   const { moduleColor, moduleName, calendar } = useOverview()
   const sample = useSampleData()
-  const sessions = useAsync(() => {
+  const sessions = useApiQuery(withSample(sample, queryKeys.todaysRevisionSessions), () => {
     const start = startOfToday()
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1)
     if (sample) {
       return Promise.resolve(sample.revisionSessions.filter((s) => new Date(s.starts_at) >= start && new Date(s.starts_at) < end))
     }
     return listRevisionSessions({ start, end })
-  }, [])
+  })
 
   async function setDone(id: number, done: boolean) {
     await updateRevisionSession(id, { done })
@@ -218,7 +217,9 @@ export function FlashcardsDueWidget() {
   // Flashcards come due across every year (#101), so this lists every year's modules.
   const { allModules: modules, moduleColor, moduleName } = useOverview()
   const sample = useSampleData()
-  const due = useAsync(() => (sample ? Promise.resolve(sample.dueFlashcards) : listDueFlashcards({})), [])
+  const due = useApiQuery(withSample(sample, queryKeys.dueFlashcards({})), () =>
+    sample ? Promise.resolve(sample.dueFlashcards) : listDueFlashcards({}),
+  )
 
   // Due counts per module, in the modules list's order.
   const rows = useMemo(() => {

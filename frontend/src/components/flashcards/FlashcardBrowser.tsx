@@ -20,9 +20,9 @@ import {
   type FlashcardReview,
 } from '@/lib/api'
 import { cardMaturity, FORGOTTEN_BELOW, isDue, MATURITY_STEPS, maturityColor, nextReviewLabel, ratingColor } from '@/lib/flashcards'
+import { queryKeys, useApiQuery } from '@/lib/queries'
 import { RATINGS } from '@/lib/study'
 import { deleteWithUndo } from '@/lib/undoToast'
-import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 
 /** Topic filter values: every card, the Module's cards on no topic, or one Submodule's id. */
@@ -127,7 +127,7 @@ function Browser({
   paused: boolean
   onChange: () => void
 }) {
-  const cards = useAsync(() => listFlashcards({ moduleId }), [moduleId])
+  const cards = useApiQuery(queryKeys.flashcards({ moduleId }), () => listFlashcards({ moduleId }))
   const [filter, setFilter] = useState<TopicFilter>(initialTopic)
   const [query, setQuery] = useState('')
   const [selection, setSelection] = useState<Selection>(startWithNewCard ? DRAFT : null)
@@ -595,7 +595,9 @@ function ratingLabel(quality: number): string {
 
 /** How the card is going: its maturity, next review, and a strip of recent ratings. */
 function Understanding({ card, color }: { card: Flashcard; color: string }) {
-  const reviews = useAsync(() => listFlashcardReviews(card.id), [card.id, card.last_reviewed_at])
+  const reviews = useApiQuery(queryKeys.flashcardReviews(card.id, card.last_reviewed_at), () =>
+    listFlashcardReviews(card.id),
+  )
   const maturity = cardMaturity(card)
   const step = MATURITY_STEPS.find((s) => s.maturity === maturity)!
 

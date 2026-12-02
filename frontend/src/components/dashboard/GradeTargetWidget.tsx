@@ -21,8 +21,8 @@ import {
   type GradeTargetConfig,
 } from '@/lib/gradeTarget'
 import { moduleStanding, overallOutlook, targetOutlook, type TargetOutlook } from '@/lib/grades'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
-import { useAsync } from '@/lib/useAsync'
 
 const pct = (n: number) => `${Math.round(n)}%`
 
@@ -85,7 +85,8 @@ export function GradeTargetWidget() {
   const [cfg] = useWidgetConfig(GRADE_TARGET_CONFIG)
   const { modules } = useOverview()
   const sample = useSampleData()
-  const assignments = useAsync(
+  const assignments = useApiQuery(
+    withSample(sample, queryKeys.assignments),
     () =>
       sample
         ? Promise.resolve([
@@ -93,7 +94,6 @@ export function GradeTargetWidget() {
             ...sample.upcomingAssignments.filter((a) => a.module_id !== sample.module.id),
           ])
         : listAssignments(),
-    [],
   )
   const target = targetPercent(cfg)
 

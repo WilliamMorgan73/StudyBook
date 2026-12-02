@@ -1,5 +1,5 @@
 import type { AppSettings, ModuleSummary, Year } from '@/lib/api'
-import type { AsyncState } from '@/lib/useAsync'
+import type { AsyncState } from '@/lib/queries'
 
 /** The year the app shows: `current_year_id`, else (that year was deleted) the first year, as the backend's
  * `crud/years.py::current_year` decides. Null only while the years haven't loaded. */

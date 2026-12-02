@@ -20,8 +20,7 @@ import {
 import { formatBackupDate, formatBytes, savedBackupLabel, summarizeCounts } from '@/lib/backup'
 import { formatSyncedAgo } from '@/lib/calendarFeeds'
 import { isDesktop, onDownloadFinished, openFolder, type DownloadFinished } from '@/lib/desktop'
-import { saveAppSettings } from '@/lib/queries'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, saveAppSettings, useApiQuery } from '@/lib/queries'
 
 /** Settings → Data: automatic backups, download a backup, or restore one (uploaded or saved). */
 export function BackupSettings({
@@ -31,8 +30,8 @@ export function BackupSettings({
   settings: AppSettings
   onRestored?: () => void
 }) {
-  const location = useAsync(() => getDataLocation(), [])
-  const saved = useAsync(() => getSavedBackups(), [])
+  const location = useApiQuery(queryKeys.dataLocation, getDataLocation)
+  const saved = useApiQuery(queryKeys.savedBackups, getSavedBackups)
   return (
     <div className="space-y-8">
       {location.data && (

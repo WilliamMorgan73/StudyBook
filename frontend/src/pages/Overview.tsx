@@ -167,7 +167,6 @@ export function Overview() {
           settings={appSettings.data}
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
-          onCalendarChanged={calendar.calendar.refetch}
           initialCategory={settingsCategory}
         />
       )}

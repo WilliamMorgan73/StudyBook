@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 
 import type { ModuleDetail, RevisionSession } from '@/lib/api'
-import type { AsyncState } from '@/lib/useAsync'
+import type { AsyncState } from '@/lib/queries'
 
 /** What ModulePage fetches once and every module widget can read. */
 export interface ModuleData {

@@ -12,11 +12,13 @@ Use `@tanstack/react-query` for server state, with one `QueryClient` in `lib/que
 
 - Shared resources get a hook and a key there. Writes either put the response in the cache (`saveAppSettings`) or invalidate the key (`invalidateModules`, `invalidateYears`) instead of passing refetch callbacks around.
 - Defaults fit a local, single-user app: refetch on mount (`staleTime: 0`) because summaries like module grades change with writes elsewhere; no refetch on window focus or reconnect, which could reset an in-progress draft; no retries, because a failure means the local backend is down.
-- During the migration the hooks return `useAsync`'s `AsyncState` shape (`data | null`, `loading`, `error`, `refetch`), so readers of either work the same and the Overview context and `lib/years.ts` stay unchanged.
+- Every query returns the app's own `AsyncState` shape (`data | null`, `loading`, `error`, `refetch`), not `useQuery`'s result. The Overview and module contexts, the dashboard previews' sample data and `lib/years.ts` pass it around, and its rules (`loading` = nothing to show yet, `refetch` resolves once rendered) are what the pages were written against. `useQuery`'s fuller result stays one call away if a reader needs it.
+- Queries other than app settings, modules and years are dropped once nothing shows them (`gcTime: 0`). Pages seed drafts (notes, titles) from what they load when they mount, so showing a cached copy first could let an outdated draft be saved over newer content. The gain from cross-page caching is small for a local backend; the risk isn't.
 
 ## Consequences
 
 - One source of truth per resource; saving settings, years or modules updates every reader, including ones that never refetched before (theme, the AI-enabled flag).
 - Contributors get a library they likely already know, with its docs and devtools.
 - Adds a dependency (~13 kB gzipped).
-- `useAsync` stays until the remaining one-off fetches move over (#160, second PR); a final decision on keeping the `AsyncState` adapter or exposing `useQuery` results directly is made then.
+- Readers on screen together share requests and results, and refresh callbacks (`onChanged`, `onCalendarChanged`, `onLecturesChanged`, …) give way to invalidating keys.
+- `useAsync` is gone; every fetch needs a key in `queryKeys`.

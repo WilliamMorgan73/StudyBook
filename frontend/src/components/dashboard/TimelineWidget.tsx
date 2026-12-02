@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { WidgetError } from '@/components/WidgetError'
 import { listUpcomingAssignments, type Assignment } from '@/lib/api'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
 import {
   daysUntil,
@@ -23,7 +24,6 @@ import {
   timelineRange,
   type TimelineWeeks,
 } from '@/lib/timeline'
-import { useAsync } from '@/lib/useAsync'
 import { useElementSize } from '@/lib/useElementSize'
 
 /** A chip's width (px): room for a short title. */
@@ -145,9 +145,8 @@ export function TimelineWidget() {
   const { moduleColor, moduleName, currentYear } = useOverview()
   const sample = useSampleData()
   const yearId = currentYear?.id ?? null
-  const assignments = useAsync(
-    () => (sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(FETCH_LIMIT, yearId)),
-    [yearId],
+  const assignments = useApiQuery(withSample(sample, queryKeys.upcomingAssignments(FETCH_LIMIT, yearId)), () =>
+    sample ? Promise.resolve(sample.upcomingAssignments) : listUpcomingAssignments(FETCH_LIMIT, yearId),
   )
   return (
     <>

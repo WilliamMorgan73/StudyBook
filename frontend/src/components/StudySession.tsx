@@ -9,8 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from '@/components/ui/skeleton'
 import { listDueFlashcards, reviewFlashcard, type FlashcardDue } from '@/lib/api'
 import { FORGOTTEN_BELOW, formatInterval, ratingColor } from '@/lib/flashcards'
+import { queryKeys, useApiQuery } from '@/lib/queries'
 import { RATINGS, studyKeyAction } from '@/lib/study'
-import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 
 const AGAIN = RATINGS.find((r) => r.rating === 'again')!.quality
@@ -154,7 +154,7 @@ function SessionBody({
   onReviewed: () => void
   onDone: () => void
 }) {
-  const { data: queue, loading, error } = useAsync(() => listDueFlashcards(scope), [])
+  const { data: queue, loading, error } = useApiQuery(queryKeys.dueFlashcards(scope), () => listDueFlashcards(scope))
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
   const [submitting, setSubmitting] = useState(false)

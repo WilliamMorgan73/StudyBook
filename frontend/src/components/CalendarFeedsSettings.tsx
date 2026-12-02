@@ -25,8 +25,7 @@ import {
 } from '@/lib/api'
 import { formatSyncedAgo } from '@/lib/calendarFeeds'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
-import { invalidateModules, useModules } from '@/lib/queries'
-import { useAsync } from '@/lib/useAsync'
+import { invalidateSchedule, queryKeys, useApiQuery, useModules } from '@/lib/queries'
 
 const ICS_ACCEPT = '.ics,text/calendar'
 /** Select value for "not linked"; Radix Select items can't have an empty value. */
@@ -175,7 +174,7 @@ function CalendarFeedForm({
 
 /** Map each event series (by title) to a module, whose lectures its events become, or leave it as busy time. */
 function FeedLinksPanel({ feed, onSaved, onCancel }: { feed: CalendarFeed; onSaved: () => void; onCancel: () => void }) {
-  const series = useAsync(() => listFeedSeries(feed.id), [feed.id])
+  const series = useApiQuery(queryKeys.feedSeries(feed.id), () => listFeedSeries(feed.id))
   const modules = useModules()
   const [choices, setChoices] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -202,7 +201,7 @@ function FeedLinksPanel({ feed, onSaved, onCancel }: { feed: CalendarFeed; onSav
         }),
       )
       // Linked series become lectures, which modules show as their next lecture.
-      void invalidateModules()
+      void invalidateSchedule()
       onSaved()
     } catch (err) {
       setError(errorMessage(err, 'Could not save the links.'))
@@ -428,14 +427,11 @@ function CalendarFeedItem({ feed, onChanged }: { feed: CalendarFeed; onChanged: 
 }
 
 /** Settings → Calendars: subscribed calendars (Google Calendar links or uploaded .ics files). */
-export function CalendarFeedsSettings({ onChanged }: { onChanged: () => void }) {
+export function CalendarFeedsSettings() {
   const [adding, setAdding] = useState(false)
-  const { data: feeds, loading, error, refetch: refetchFeeds } = useAsync(() => listCalendarFeeds(), [])
-
-  function refetch() {
-    void refetchFeeds()
-    onChanged()
-  }
+  const { data: feeds, loading, error } = useApiQuery(queryKeys.calendarFeeds, listCalendarFeeds)
+  /** This list, calendars, and the lectures linked series make. */
+  const refetch = () => void invalidateSchedule()
 
   return (
     <div className="space-y-4">

@@ -8,8 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { WidgetError } from '@/components/WidgetError'
 import { getActivity } from '@/lib/api'
 import { activityLevel, activityWeeks, dayKey, streaks } from '@/lib/activity'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
-import { useAsync } from '@/lib/useAsync'
 import { useElementSize } from '@/lib/useElementSize'
 
 /** A year of history, enough for the widest heatmap and the longest streak in it. */
@@ -41,10 +41,10 @@ function Activity({ moduleId, color }: { moduleId?: number; color: string }) {
   const [today] = useState(() => new Date())
   const [sizeRef, size] = useElementSize<HTMLDivElement>()
   const history = useMemo(() => activityWeeks(today, HISTORY_WEEKS), [today])
-  const activity = useAsync(() => {
-    if (sample) return Promise.resolve(sampleActivity(today))
-    return getActivity({ start: dayKey(history[0][0]!), end: dayKey(today), moduleId })
-  }, [moduleId])
+  const range = { start: dayKey(history[0][0]!), end: dayKey(today), moduleId }
+  const activity = useApiQuery(withSample(sample, queryKeys.activity(range)), () =>
+    sample ? Promise.resolve(sampleActivity(today)) : getActivity(range),
+  )
 
   const fit = Math.max(MIN_WEEKS, Math.min(HISTORY_WEEKS, Math.floor((size.width + GAP) / (CELL + GAP))))
   const shown = history.slice(-fit)

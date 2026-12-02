@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AppSettings } from '@/lib/api'
 import type { DownloadFinished } from '@/lib/desktop'
+import { renderWithQuery } from '@/test/renderWithQuery'
 
 import { BackupSettings } from './BackupSettings'
 
@@ -31,7 +32,7 @@ describe('BackupSettings in the desktop shell', () => {
   afterEach(cleanup)
 
   it('shows where the backup was saved once the download finishes', () => {
-    render(<BackupSettings settings={SETTINGS} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} />)
     const link = screen.getByRole('link', { name: /download backup/i })
     link.addEventListener('click', (e) => e.preventDefault()) // jsdom can't navigate
     fireEvent.click(link)
@@ -44,7 +45,7 @@ describe('BackupSettings in the desktop shell', () => {
   })
 
   it('ignores other downloads, and says so when the save failed', () => {
-    render(<BackupSettings settings={SETTINGS} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} />)
 
     act(() => emit({ url: 'http://localhost:5173/uploads/x.pdf', path: '/tmp/x.pdf', success: true }))
     expect(screen.queryByRole('status')).toBeNull()
@@ -54,7 +55,7 @@ describe('BackupSettings in the desktop shell', () => {
   })
 
   it('opens the backup folder', async () => {
-    render(<BackupSettings settings={SETTINGS} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} />)
 
     fireEvent.click(await screen.findByRole('button', { name: /open folder/i }))
 

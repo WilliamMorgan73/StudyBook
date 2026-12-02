@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -13,6 +13,7 @@ import {
   type SavedBackups,
 } from '@/lib/api'
 import { queryClient, queryKeys } from '@/lib/queries'
+import { renderWithQuery } from '@/test/renderWithQuery'
 
 import { BackupSettings } from './BackupSettings'
 
@@ -61,19 +62,19 @@ describe('BackupSettings', () => {
   })
 
   it('shows where the data is stored', async () => {
-    render(<BackupSettings settings={SETTINGS} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} />)
     expect(await screen.findByText('/home/me/.local/share/com.willmorgan.studybook')).toBeTruthy()
   })
 
   it('downloads the backup through a plain link', () => {
-    render(<BackupSettings settings={SETTINGS} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} />)
     const link = screen.getByRole('link', { name: /download backup/i })
     expect(link.getAttribute('href')).toBe('/api/backup')
     expect(link.hasAttribute('download')).toBe(true)
   })
 
   it('asks before restoring, and Cancel restores nothing', () => {
-    render(<BackupSettings settings={SETTINGS} onRestored={vi.fn()} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} onRestored={vi.fn()} />)
     pickFile()
 
     expect(screen.getByText('Replace everything with this backup?')).toBeTruthy()
@@ -87,7 +88,7 @@ describe('BackupSettings', () => {
   it('restores after confirming, shows what came back, then reloads', async () => {
     vi.useFakeTimers()
     const onRestored = vi.fn()
-    render(<BackupSettings settings={SETTINGS} onRestored={onRestored} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} onRestored={onRestored} />)
     const file = backupFile()
     pickFile(file)
 
@@ -106,7 +107,7 @@ describe('BackupSettings', () => {
       new ApiError('This backup was made by a newer version of StudyBook. Update StudyBook first.', 422, null),
     )
     const onRestored = vi.fn()
-    render(<BackupSettings settings={SETTINGS} onRestored={onRestored} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} onRestored={onRestored} />)
     pickFile()
 
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Replace everything' })))
@@ -119,7 +120,7 @@ describe('BackupSettings', () => {
   it('restores a saved backup after confirming', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const onRestored = vi.fn()
-    render(<BackupSettings settings={SETTINGS} onRestored={onRestored} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} onRestored={onRestored} />)
 
     const list = await screen.findByRole('list', { name: 'Saved backups' })
     expect(list.textContent).toContain('Automatic backup · 2.4 MB')
@@ -137,7 +138,7 @@ describe('BackupSettings', () => {
 
   it('saves automatic backup choices straight away', async () => {
     queryClient.clear()
-    render(<BackupSettings settings={SETTINGS} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} />)
 
     await act(async () => fireEvent.click(screen.getByRole('checkbox', { name: 'Back up automatically' })))
 
@@ -154,7 +155,7 @@ describe('BackupSettings', () => {
       last_automatic_at: '2026-10-14T08:00:00',
       last_error: { at: '2026-10-14T10:00:00', message: 'No space left on device' },
     })
-    render(<BackupSettings settings={SETTINGS} />)
+    renderWithQuery(<BackupSettings settings={SETTINGS} />)
 
     expect(await screen.findByText('Last automatic backup: 3 h ago')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe(

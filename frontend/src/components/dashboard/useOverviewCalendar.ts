@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { calendarGridRange } from '@/components/MonthCalendar'
 import { getCalendar, refreshStaleCalendarFeeds, updateRevisionSession } from '@/lib/api'
 import { visibleCalendarEvents } from '@/lib/busyTime'
-import { useAsync } from '@/lib/useAsync'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
 
 const SHOW_BUSY_KEY = 'studybook.overview.showBusy'
@@ -60,9 +60,11 @@ export function useOverviewCalendar() {
   const gridRange = useMemo(() => calendarGridRange(month), [month])
   // Keep the current month on screen until the next one loads, so paging doesn't blink.
   const sample = useSampleData()
-  const calendar = useAsync(() => (sample ? Promise.resolve(sample.calendar) : getCalendar(gridRange.start, gridRange.end)), [gridRange], {
-    keepPreviousData: true,
-  })
+  const calendar = useApiQuery(
+    withSample(sample, queryKeys.calendar(gridRange)),
+    () => (sample ? Promise.resolve(sample.calendar) : getCalendar(gridRange.start, gridRange.end)),
+    { keepPreviousData: true },
+  )
 
   // Calendar feeds sync when the calendar is viewed, if over an hour old. The cached events show
   // meanwhile; refetch only when something actually synced. A failure keeps the cached copy.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ModuleSummary, Year } from '@/lib/api'
-import type { AsyncState } from '@/lib/useAsync'
+import type { AsyncState } from '@/lib/queries'
 import { creditCapOf, currentYear, modulesInYear, otherYearName } from '@/lib/years'
 
 const year = (id: number, credit_cap: number | null = null): Year => ({

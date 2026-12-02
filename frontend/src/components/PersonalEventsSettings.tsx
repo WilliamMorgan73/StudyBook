@@ -21,7 +21,7 @@ import {
   WEEKDAY_LABELS,
   type PersonalEventFormState,
 } from '@/lib/busyTime'
-import { useAsync } from '@/lib/useAsync'
+import { invalidateSchedule, queryKeys, useApiQuery } from '@/lib/queries'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -215,14 +215,11 @@ function PersonalEventItem({ event, onChanged }: { event: PersonalEvent; onChang
 }
 
 /** Settings → Calendars: recurring personal events that count as busy time. */
-export function PersonalEventsSettings({ onChanged }: { onChanged: () => void }) {
+export function PersonalEventsSettings() {
   const [adding, setAdding] = useState(false)
-  const { data: events, loading, error, refetch: refetchEvents } = useAsync(() => listPersonalEvents(), [])
-
-  function refetch() {
-    void refetchEvents()
-    onChanged()
-  }
+  const { data: events, loading, error } = useApiQuery(queryKeys.personalEvents, listPersonalEvents)
+  /** This list and every calendar showing busy time. */
+  const refetch = () => void invalidateSchedule()
 
   return (
     <div className="space-y-4">

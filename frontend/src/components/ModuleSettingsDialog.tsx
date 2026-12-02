@@ -30,7 +30,6 @@ export function ModuleSettingsDialog({
   open,
   onOpenChange,
   onChanged,
-  onLecturesChanged,
   onCodeSaved,
 }: {
   module: ModuleDetail
@@ -38,8 +37,6 @@ export function ModuleSettingsDialog({
   onOpenChange: (open: boolean) => void
   /** After a General save; the page closes the dialog. */
   onChanged: () => void
-  /** After any lecture change (series, topics, calendar links), which leaves the dialog open. */
-  onLecturesChanged: () => void
   /** After a General save that set a new course code, so the page can offer matching calendar series. */
   onCodeSaved: () => void
 }) {
@@ -270,7 +267,7 @@ export function ModuleSettingsDialog({
               </div>
             )}
 
-            {category === 'lectures' && <ModuleLecturesSettings module={module} onLecturesChanged={onLecturesChanged} />}
+            {category === 'lectures' && <ModuleLecturesSettings module={module} />}
           </motion.div>
         </div>
       </DialogContent>

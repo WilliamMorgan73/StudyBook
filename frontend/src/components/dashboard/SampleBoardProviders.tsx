@@ -5,7 +5,7 @@ import { OverviewContext, type OverviewData } from '@/components/dashboard/overv
 import { useOverviewCalendar } from '@/components/dashboard/useOverviewCalendar'
 import type { AppSettings } from '@/lib/api'
 import { buildSampleData, SampleDataContext, useSampleData, type SampleData } from '@/lib/sampleData'
-import type { AsyncState } from '@/lib/useAsync'
+import type { AsyncState } from '@/lib/queries'
 
 function loaded<T>(data: T): AsyncState<T> {
   return { data, error: null, loading: false, refetch: async () => {} }

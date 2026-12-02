@@ -16,8 +16,8 @@ import {
   updateRevisionSession,
   type Assignment,
 } from '@/lib/api'
+import { queryKeys, useApiQuery } from '@/lib/queries'
 import { findUpcomingSessionIndex, formatSessionWhen, replanForm, replanReasons } from '@/lib/revision'
-import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 
 const COLLAPSED_KEY = 'studybook.revisionPlan.collapsed'
@@ -37,8 +37,10 @@ function readCollapsed() {
  * `?session=<id>` opens that session's view, which is how calendars link to a session.
  */
 export function RevisionPlan({ exam, color }: { exam: Assignment; color?: string }) {
-  const sessions = useAsync(() => listRevisionSessions({ assignmentId: exam.id }), [exam.id])
-  const status = useAsync(() => getRevisionPlanStatus(exam.id), [exam.id])
+  const sessions = useApiQuery(queryKeys.revisionSessions({ assignmentId: exam.id }), () =>
+    listRevisionSessions({ assignmentId: exam.id }),
+  )
+  const status = useApiQuery(queryKeys.revisionPlanStatus(exam.id), () => getRevisionPlanStatus(exam.id))
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [planOpen, setPlanOpen] = useState(false)
   const [replanOpen, setReplanOpen] = useState(false)

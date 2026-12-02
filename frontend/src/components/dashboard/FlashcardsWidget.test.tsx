@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ModuleContext, type ModuleData } from '@/components/dashboard/moduleContext'
 import { FlashcardsWidget } from '@/components/dashboard/ModuleWidgets'
 import { buildSampleData } from '@/lib/sampleData'
-import type { AsyncState } from '@/lib/useAsync'
+import type { AsyncState } from '@/lib/queries'
 
 const idle = <T,>(): AsyncState<T> => ({ data: null, error: null, loading: false, refetch: async () => {} })
 

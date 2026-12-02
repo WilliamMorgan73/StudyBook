@@ -14,7 +14,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { listModules, search, type ModuleSummary, type SearchResults, type SearchSnippet } from '@/lib/api'
+import { search, type ModuleSummary, type SearchResults, type SearchSnippet } from '@/lib/api'
 import {
   IS_MAC,
   isPaletteShortcut,
@@ -24,6 +24,7 @@ import {
   snippetParts,
   type OpenSettingsState,
 } from '@/lib/commandPalette'
+import { fetchModules } from '@/lib/queries'
 
 /** Wait this long after the last keystroke before searching. */
 const DEBOUNCE_MS = 120
@@ -74,7 +75,7 @@ export function CommandPalette() {
   useEffect(() => {
     if (!open) return
     let live = true
-    listModules()
+    fetchModules()
       .then((list) => live && setModules(list))
       .catch(() => live && setModules([]))
     return () => {
