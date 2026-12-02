@@ -1,11 +1,12 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
 
 from app.models.enums import AttachmentKind
+from app.schemas.base import ApiModel
 
 
-class AttachmentRead(BaseModel):
+class AttachmentRead(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -20,7 +21,7 @@ class AttachmentRead(BaseModel):
     text_extractable: bool
 
 
-class AttachmentExtractedText(BaseModel):
+class AttachmentExtractedText(ApiModel):
     attachment_id: int
     kind: AttachmentKind
     markdown: str

@@ -1,10 +1,12 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
+
+from app.schemas.base import ApiModel
 
 
-class CalendarFeedCreate(BaseModel):
+class CalendarFeedCreate(ApiModel):
     name: str
     url: str
     """An http(s) or webcal ICS address, e.g. Google Calendar's "Secret address in iCal format"."""
@@ -12,14 +14,14 @@ class CalendarFeedCreate(BaseModel):
     enabled: bool = True
 
 
-class CalendarFeedUpdate(BaseModel):
+class CalendarFeedUpdate(ApiModel):
     name: str | None = None
     url: str | None = None
     color: str | None = None
     enabled: bool | None = None
 
 
-class CalendarFeedRead(BaseModel):
+class CalendarFeedRead(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -48,12 +50,12 @@ class CalendarFeedRead(BaseModel):
         return cls.model_validate({**{f: getattr(feed, f) for f in cls.model_fields if f not in computed}, **computed})
 
 
-class CalendarFeedsRefreshed(BaseModel):
+class CalendarFeedsRefreshed(ApiModel):
     refreshed: int
     """How many stale feeds were fetched successfully."""
 
 
-class FeedSeriesRead(BaseModel):
+class FeedSeriesRead(ApiModel):
     """One event series in a feed: every timed event with this exact title."""
 
     title: str
@@ -73,7 +75,7 @@ class CalendarSeriesRead(FeedSeriesRead):
     feed_name: str
 
 
-class FeedLinkItem(BaseModel):
+class FeedLinkItem(ApiModel):
     title: str
     module_id: int | None
     """None unlinks the series, turning its Lectures back into busy time."""

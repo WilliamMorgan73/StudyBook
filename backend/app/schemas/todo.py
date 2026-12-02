@@ -1,18 +1,20 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
+
+from app.schemas.base import ApiModel
 
 
-class TodoCreate(BaseModel):
+class TodoCreate(ApiModel):
     text: str
 
 
-class TodoUpdate(BaseModel):
+class TodoUpdate(ApiModel):
     text: str | None = None
     done: bool | None = None
 
 
-class TodoRead(BaseModel):
+class TodoRead(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int

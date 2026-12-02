@@ -41,6 +41,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # The generated API types must match the backend's schema (see scripts/gen-api.mjs).
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        working-directory: backend
+      - run: pnpm gen:api
+      - name: Check src/lib/api.gen.ts is up to date
+        run: git diff --exit-code -- src/lib/api.gen.ts || { echo "::error::src/lib/api.gen.ts is stale. Run pnpm gen:api in frontend/ and commit it."; exit 1; }
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build

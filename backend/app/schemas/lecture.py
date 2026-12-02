@@ -1,11 +1,12 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
 
 from app.schemas.assignment import CoveredSubmodule
+from app.schemas.base import ApiModel
 
 
-class LectureBase(BaseModel):
+class LectureBase(ApiModel):
     title: str
     scheduled_at: datetime
     duration_minutes: int | None = None
@@ -18,7 +19,7 @@ class LectureCreate(LectureBase):
     submodule_ids: list[int] = []
 
 
-class LectureUpdate(BaseModel):
+class LectureUpdate(ApiModel):
     title: str | None = None
     scheduled_at: datetime | None = None
     duration_minutes: int | None = None
@@ -38,7 +39,7 @@ class LectureRead(LectureBase):
     submodules: list[CoveredSubmodule] = []
 
 
-class LecturesSubmodulesUpdate(BaseModel):
+class LecturesSubmodulesUpdate(ApiModel):
     """Gives every listed lecture exactly these Submodules (feed lectures included)."""
 
     lecture_ids: list[int]

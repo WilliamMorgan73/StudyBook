@@ -2,19 +2,20 @@ import json
 from typing import Any
 
 from pydantic import (
-    BaseModel,
     Field,
     SerializerFunctionWrapHandler,
     model_serializer,
     model_validator,
 )
 
+from app.schemas.base import ApiModel
+
 DASHBOARD_COLUMNS = 12
 # Widget settings are a few small fields (a time zone, an image id), never content.
 MAX_CONFIG_CHARS = 4096
 
 
-class DashboardLayoutItem(BaseModel):
+class DashboardLayoutItem(ApiModel):
     """One widget's place on a 12-column dashboard grid (the Overview, or a module page). `i` is the
     widget's instance id, `type` its frontend widget id (missing on layouts saved before a widget
     could be placed twice, where `i` is the type), and `config` its own settings. The backend only

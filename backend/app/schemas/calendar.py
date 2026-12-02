@@ -1,12 +1,11 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
-
 from app.schemas.assignment import CoveredSubmodule
+from app.schemas.base import ApiModel
 
 
-class CalendarEvent(BaseModel):
+class CalendarEvent(ApiModel):
     kind: Literal["lecture", "assignment_due", "exam", "busy", "revision"]
     """`busy` is busy time with no module or link: either one occurrence of a PersonalEvent (`id` is
     the PersonalEvent's, so it repeats across occurrences) or a cached CalendarFeedEvent (`feed_id`

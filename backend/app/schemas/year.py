@@ -1,7 +1,9 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from app.schemas.base import ApiModel
 
 
-class YearBase(BaseModel):
+class YearBase(ApiModel):
     name: str = Field(min_length=1, max_length=100)
     # Percent of the degree; null means this year isn't weighted. All years together are capped at 100.
     weighting: float | None = Field(default=None, ge=0, le=100)
@@ -13,7 +15,7 @@ class YearCreate(YearBase):
     pass
 
 
-class YearUpdate(BaseModel):
+class YearUpdate(ApiModel):
     """Omit a field to leave it; for `weighting` and `credit_cap`, null clears it."""
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
@@ -21,7 +23,7 @@ class YearUpdate(BaseModel):
     credit_cap: int | None = Field(default=None, ge=0)
 
 
-class YearOrder(BaseModel):
+class YearOrder(ApiModel):
     """Every year's id, in the new order."""
 
     ids: list[int]

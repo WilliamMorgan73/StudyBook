@@ -1,16 +1,17 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from app.schemas.assignment import AssignmentRead
+from app.schemas.base import ApiModel
 from app.schemas.dashboard_layout import DashboardLayout
 from app.schemas.flashcard import FlashcardRead
 from app.schemas.lecture import LectureRead
 from app.schemas.submodule import SubmoduleRead
 
 
-class ModuleBanner(BaseModel):
+class ModuleBanner(ApiModel):
     """The module page banner: which stats it shows, in order, and how it looks. Stat ids belong to
     the frontend and aren't validated beyond their shape."""
 
@@ -27,7 +28,7 @@ class ModuleBanner(BaseModel):
         return stats
 
 
-class ModuleBase(BaseModel):
+class ModuleBase(ApiModel):
     name: str
     code: str | None = None
     color: str = "#6366f1"
@@ -40,7 +41,7 @@ class ModuleCreate(ModuleBase):
     year_id: int | None = None
 
 
-class ModuleUpdate(BaseModel):
+class ModuleUpdate(ApiModel):
     name: str | None = None
     code: str | None = None
     color: str | None = None
@@ -68,14 +69,14 @@ class ModuleRead(ModuleBase):
     flashcards_paused: bool = False
 
 
-class AssignmentProgress(BaseModel):
+class AssignmentProgress(ApiModel):
     graded: int
     in_progress: int
     not_started: int
     total: int
 
 
-class CompletionProgress(BaseModel):
+class CompletionProgress(ApiModel):
     """Weight-based (not count-based) progress, for the module progress ring."""
 
     completed_fraction: float
@@ -106,7 +107,7 @@ class ModuleDetail(ModuleSummary):
     banner: ModuleBanner | None = None
 
 
-class ModuleLecturesRefreshed(BaseModel):
+class ModuleLecturesRefreshed(ApiModel):
     """`POST /modules/{id}/refresh-lectures`: lectures the module gained, the calendar series newly
     linked to it by course code, and the calendars (by name) that couldn't be fetched."""
 

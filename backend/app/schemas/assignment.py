@@ -1,13 +1,14 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from app.models.enums import AssignmentKind, AssignmentStatus
 from app.schemas.attachment import AttachmentRead
+from app.schemas.base import ApiModel
 from app.schemas.todo import TodoRead
 
 
-class AssignmentBase(BaseModel):
+class AssignmentBase(ApiModel):
     title: str
     description: str | None = None
     due_at: datetime | None = None
@@ -21,7 +22,7 @@ class AssignmentBase(BaseModel):
     location: str | None = None
 
 
-class CoveredSubmodule(BaseModel):
+class CoveredSubmodule(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -34,7 +35,7 @@ class AssignmentCreate(AssignmentBase):
     covered_submodule_ids: list[int] | None = None
 
 
-class AssignmentUpdate(BaseModel):
+class AssignmentUpdate(ApiModel):
     title: str | None = None
     description: str | None = None
     due_at: datetime | None = None

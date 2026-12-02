@@ -1,25 +1,26 @@
 from datetime import date, datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from app.models.revision_session import RevisionSession
+from app.schemas.base import ApiModel
 
 
-class RevisionPlanCreate(BaseModel):
+class RevisionPlanCreate(ApiModel):
     start_date: date
     weekdays: list[int]
     """0 = Monday ... 6 = Sunday."""
     session_minutes: int = Field(ge=15, le=480)
 
 
-class SessionSubmodule(BaseModel):
+class SessionSubmodule(ApiModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     title: str
 
 
-class RevisionSessionRead(BaseModel):
+class RevisionSessionRead(ApiModel):
     id: int
     assignment_id: int
     module_id: int
@@ -47,7 +48,7 @@ class RevisionSessionRead(BaseModel):
         )
 
 
-class RevisionSessionUpdate(BaseModel):
+class RevisionSessionUpdate(ApiModel):
     done: bool | None = None
 
 
@@ -56,7 +57,7 @@ class SessionTopic(SessionSubmodule):
     """0 (never lapses) to 1 (always lapses); 0.5 with no review data."""
 
 
-class WeakCard(BaseModel):
+class WeakCard(ApiModel):
     id: int
     submodule_id: int | None
     front: str
@@ -79,7 +80,7 @@ class ShiftedTopic(SessionSubmodule):
     weakness: float
 
 
-class RevisionPlanStatus(BaseModel):
+class RevisionPlanStatus(ApiModel):
     """Whether an exam's plan has drifted since it was last made or replanned. Never set without a plan,
     or once the exam has started."""
 
