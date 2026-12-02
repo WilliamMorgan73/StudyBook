@@ -5,9 +5,12 @@
 // stored as null when it's the board's default. The backend only checks the shape; widget types and
 // their settings are owned here, so everything read back from storage goes through `normalizeLayout`.
 //
-// The grid is a fixed board, DASHBOARD_COLUMNS wide and DASHBOARD_ROWS tall, stretched to fill the
-// screen: a widget's size is a share of the screen, so a layout looks the same on any display and
-// nothing can be placed below the bottom edge.
+// The grid is a board DASHBOARD_COLUMNS wide whose DASHBOARD_ROWS rows are stretched to fill the
+// screen: a widget's size is a share of the screen, so a layout looks the same on any display. By
+// default that's the whole board, and nothing can be placed below the bottom edge. A board can
+// instead grow downwards and scroll (#106, `boardRows(true)`): the first screen looks the same, and
+// rows past DASHBOARD_ROWS continue below it. The helpers that check the bottom edge take the
+// board's `rows`, defaulting to the fixed board.
 
 import { verticalCompactor } from 'react-grid-layout'
 
@@ -21,6 +24,18 @@ import { TIMELINE_CONFIG } from '@/lib/timeline'
 
 export const DASHBOARD_COLUMNS = 12
 export const DASHBOARD_ROWS = 14
+/**
+ * How far a scrolling board can grow, in rows: far more than anyone places, but finite so the
+ * searches for free space stay bounded.
+ */
+export const SCROLL_ROWS = 200
+/** Most widgets on one board (the backend's `MAX_WIDGETS`). */
+export const MAX_WIDGETS = 64
+
+/** How many rows a board has: one screen, or (scrolling) as many as it grows to. */
+export function boardRows(scroll: boolean): number {
+  return scroll ? SCROLL_ROWS : DASHBOARD_ROWS
+}
 /** Row height in the single-column layout on narrow screens, which scrolls instead of fitting. */
 export const DASHBOARD_ROW_HEIGHT = 40
 /** The shortest a fitted grid row gets; below this the board scrolls instead of shrinking further. */
@@ -97,6 +112,8 @@ export interface WidgetInfo {
 export interface Board<Id extends string> {
   widgets: Record<Id, WidgetInfo>
   defaultLayout: LayoutItem<Id>[]
+  /** Whether the board starts out (and resets to) growing downwards and scrolling. */
+  defaultScroll: boolean
 }
 
 /** Widgets on both boards, so both registries share one entry. */
@@ -287,7 +304,7 @@ export const DEFAULT_LAYOUT: LayoutItem<WidgetId>[] = [
   { i: 'modules', type: 'modules', config: { ...MODULES_WIDGET_DEFAULT }, x: 0, y: 10, w: 12, h: 4 },
 ]
 
-export const OVERVIEW_BOARD: Board<WidgetId> = { widgets: WIDGETS, defaultLayout: DEFAULT_LAYOUT }
+export const OVERVIEW_BOARD: Board<WidgetId> = { widgets: WIDGETS, defaultLayout: DEFAULT_LAYOUT, defaultScroll: false }
 
 /** Starting points for the Overview offered by the setup page, all within the 12 × 14 board. */
 export const OVERVIEW_LAYOUT_PRESETS: { id: string; label: string; description: string; layout: LayoutItem<WidgetId>[] }[] = [
@@ -352,7 +369,11 @@ const MAX_INSTANCE_ID = 32
  * layout taller than the board is scaled down to fit it. Null, non-arrays and layouts left with no
  * widgets fall back to the board's default layout.
  */
-export function normalizeLayout<Id extends string>(board: Board<Id>, raw: unknown): LayoutItem<Id>[] {
+export function normalizeLayout<Id extends string>(
+  board: Board<Id>,
+  raw: unknown,
+  rows: number = DASHBOARD_ROWS,
+): LayoutItem<Id>[] {
   if (!Array.isArray(raw)) return board.defaultLayout
   const seenIds = new Set<string>()
   const seenTypes = new Set<Id>()
@@ -379,7 +400,7 @@ export function normalizeLayout<Id extends string>(board: Board<Id>, raw: unknow
     seenIds.add(i)
     seenTypes.add(type)
   }
-  return items.length > 0 ? fitToBoard(board, items) : board.defaultLayout
+  return items.length > 0 ? fitToBoard(board, items, rows) : board.defaultLayout
 }
 
 /** How many rows the layout uses. */
@@ -398,11 +419,18 @@ function compactTiles<T extends Tile>(layout: readonly T[]): T[] {
     .map(({ i, x, y, w, h }) => ({ ...byId.get(i)!, x, y, w, h }))
 }
 
-/** Squeezes a layout taller than the board (one saved before the board existed) down onto it. */
-function fitToBoard<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[]): LayoutItem<Id>[] {
+/**
+ * Squeezes a layout taller than the board down onto it: one saved before the board existed, or
+ * one from a scrolling board that's been switched back to fitting the screen.
+ */
+export function fitToBoard<Id extends string>(
+  board: Board<Id>,
+  layout: LayoutItem<Id>[],
+  rows: number = DASHBOARD_ROWS,
+): LayoutItem<Id>[] {
   const bottom = layoutBottom(layout)
-  if (bottom <= DASHBOARD_ROWS) return layout
-  const scale = DASHBOARD_ROWS / bottom
+  if (bottom <= rows) return layout
+  const scale = rows / bottom
   const minH = (item: LayoutItem<Id>) => board.widgets[item.type].minH
   const scaled = layout.map((item) => ({
     ...item,
@@ -411,7 +439,7 @@ function fitToBoard<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[
   }))
   // Rounding can leave overlaps or gaps; compacting settles every widget as high as it fits.
   // Whatever still hangs off the bottom shrinks, as far as its minimum allows.
-  return compactTiles(scaled).map((item) => ({ ...item, h: Math.max(minH(item), Math.min(item.h, DASHBOARD_ROWS - item.y)) }))
+  return compactTiles(scaled).map((item) => ({ ...item, h: Math.max(minH(item), Math.min(item.h, rows - item.y)) }))
 }
 
 /**
@@ -419,6 +447,7 @@ function fitToBoard<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[
  * placed more than once.
  */
 export function addableWidgets<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[]): Id[] {
+  if (layout.length >= MAX_WIDGETS) return []
   const placed = new Set(layout.map((item) => item.type))
   return (Object.keys(board.widgets) as Id[]).filter((type) => board.widgets[type].multiple || !placed.has(type))
 }
@@ -440,11 +469,16 @@ function overlaps(a: Omit<Tile, 'i'>, b: Tile): boolean {
  * size it can have, from its default size down to its minimum. Null if there's no room even at
  * its minimum.
  */
-function findSpace<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[], type: Id): Omit<Tile, 'i'> | null {
+function findSpace<Id extends string>(
+  board: Board<Id>,
+  layout: LayoutItem<Id>[],
+  type: Id,
+  rows: number,
+): Omit<Tile, 'i'> | null {
   const { minW, minH, defaultW, defaultH } = board.widgets[type]
   for (let h = defaultH; h >= minH; h--) {
     for (let w = defaultW; w >= minW; w--) {
-      for (let y = 0; y + h <= DASHBOARD_ROWS; y++) {
+      for (let y = 0; y + h <= rows; y++) {
         for (let x = 0; x + w <= DASHBOARD_COLUMNS; x++) {
           const spot = { x, y, w, h }
           if (!layout.some((item) => overlaps(spot, item))) return spot
@@ -456,8 +490,13 @@ function findSpace<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[]
 }
 
 /** Whether `addWidget` would find room for the widget. */
-export function canAddWidget<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[], type: Id): boolean {
-  return findSpace(board, layout, type) !== null
+export function canAddWidget<Id extends string>(
+  board: Board<Id>,
+  layout: LayoutItem<Id>[],
+  type: Id,
+  rows: number = DASHBOARD_ROWS,
+): boolean {
+  return layout.length < MAX_WIDGETS && findSpace(board, layout, type, rows) !== null
 }
 
 /** An unused instance id for another copy of a widget: its type if free, else `<type>-2`, `<type>-3`, ... */
@@ -473,10 +512,16 @@ function newInstanceId(layout: readonly Tile[], type: string): string {
  * Adds a widget, with its default settings, in the board's free space (see `findSpace`).
  * Unchanged if there's no room for it, or it's already placed and can't be placed twice.
  */
-export function addWidget<Id extends string>(board: Board<Id>, layout: LayoutItem<Id>[], type: Id): LayoutItem<Id>[] {
+export function addWidget<Id extends string>(
+  board: Board<Id>,
+  layout: LayoutItem<Id>[],
+  type: Id,
+  rows: number = DASHBOARD_ROWS,
+): LayoutItem<Id>[] {
   const info = board.widgets[type]
+  if (layout.length >= MAX_WIDGETS) return layout
   if (!info.multiple && layout.some((item) => item.type === type)) return layout
-  const spot = findSpace(board, layout, type)
+  const spot = findSpace(board, layout, type, rows)
   if (!spot) return layout
   return [...layout, { i: newInstanceId(layout, type), type, ...(info.config && { config: info.config.normalize(undefined) }), ...spot }]
 }
@@ -549,7 +594,12 @@ export function sameLayout(a: readonly Comparable[], b: readonly Comparable[]): 
  * the board compacts. A widget too wide for the other's column is pulled left to stay on the
  * board. Null if the result would hang off the bottom of the board.
  */
-export function swapTiles<T extends Tile>(layout: readonly T[], a: string, b: string): T[] | null {
+export function swapTiles<T extends Tile>(
+  layout: readonly T[],
+  a: string,
+  b: string,
+  rows: number = DASHBOARD_ROWS,
+): T[] | null {
   const first = layout.find((item) => item.i === a)
   const second = layout.find((item) => item.i === b)
   if (!first || !second || a === b) return null
@@ -559,7 +609,7 @@ export function swapTiles<T extends Tile>(layout: readonly T[], a: string, b: st
     return { ...item, x: Math.min(other.x, DASHBOARD_COLUMNS - item.w), y: other.y }
   })
   const out = compactTiles(swapped)
-  return layoutBottom(out) <= DASHBOARD_ROWS ? out : null
+  return layoutBottom(out) <= rows ? out : null
 }
 
 /**
@@ -567,12 +617,18 @@ export function swapTiles<T extends Tile>(layout: readonly T[], a: string, b: st
  * grid `width` px wide with rows `rowHeight` px tall. A gap between cells counts as the cell before
  * it, and points outside the board snap to its nearest cell.
  */
-export function cellAt(px: number, py: number, width: number, rowHeight: number): { col: number; row: number } {
+export function cellAt(
+  px: number,
+  py: number,
+  width: number,
+  rowHeight: number,
+  rows: number = DASHBOARD_ROWS,
+): { col: number; row: number } {
   const colWidth = (width - DASHBOARD_MARGIN * (DASHBOARD_COLUMNS + 1)) / DASHBOARD_COLUMNS
   const clamp = (n: number, max: number) => Math.min(max - 1, Math.max(0, n))
   return {
     col: clamp(Math.floor((px - DASHBOARD_MARGIN) / (colWidth + DASHBOARD_MARGIN)), DASHBOARD_COLUMNS),
-    row: clamp(Math.floor((py - DASHBOARD_MARGIN) / (rowHeight + DASHBOARD_MARGIN)), DASHBOARD_ROWS),
+    row: clamp(Math.floor((py - DASHBOARD_MARGIN) / (rowHeight + DASHBOARD_MARGIN)), rows),
   }
 }
 
@@ -616,6 +672,7 @@ export function resizeTile<T extends Tile>(
   layout: readonly T[],
   id: string,
   to: Omit<Tile, 'i'>,
+  rows: number = DASHBOARD_ROWS,
 ): T[] | null {
   const start = layout.find((item) => item.i === id)
   if (!start) return null
@@ -660,7 +717,7 @@ export function resizeTile<T extends Tile>(
   if (self.y > oldTop) fillAbove(others, self, oldTop)
 
   const compact = compactTiles<T>
-  const fits = (l: T[]) => layoutBottom(l) <= DASHBOARD_ROWS
+  const fits = (l: T[]) => layoutBottom(l) <= rows
 
   const pushed = compact(items)
   if (wantBottom <= oldBottom || fits(pushed)) return fits(pushed) ? pushed : null

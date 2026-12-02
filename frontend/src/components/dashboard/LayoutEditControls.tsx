@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { Check, LayoutDashboard, Plus, RotateCcw } from 'lucide-react'
+import { ArrowDownToLine, Check, LayoutDashboard, Plus, RotateCcw } from 'lucide-react'
 
 import type { LayoutEditor } from '@/components/dashboard/useLayoutEditor'
 import { Button } from '@/components/ui/button'
@@ -15,7 +15,7 @@ import { sameLayout } from '@/lib/dashboardLayout'
 
 /**
  * Page-header buttons for a dashboard board: "Edit layout" (then `children`, the page's other
- * buttons) normally; Add widget, Reset, Cancel and Done while editing.
+ * buttons) normally; Add widget, Grow downwards, Reset, Cancel and Done while editing.
  */
 export function LayoutEditControls<Id extends string>({
   editor,
@@ -100,8 +100,29 @@ export function LayoutEditControls<Id extends string>({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <Button
+        variant={editor.scroll ? 'secondary' : 'ghost'}
+        size="sm"
+        aria-pressed={editor.scroll}
+        disabled={editor.scroll && !editor.canStopScrolling}
+        title={
+          !editor.scroll
+            ? 'Let this board scroll, so widgets can go below the first screen.'
+            : editor.canStopScrolling
+              ? 'This board scrolls. Turn off to fit it on one screen again (widgets below are squeezed on).'
+              : 'Too many widgets to fit on one screen. Remove some to turn this off.'
+        }
+        onClick={() => editor.setScroll(!editor.scroll)}
+      >
+        <ArrowDownToLine /> Grow downwards
+      </Button>
       {editingActions}
-      <Button variant="ghost" size="sm" onClick={editor.reset} disabled={sameLayout(layout, board.defaultLayout)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={editor.reset}
+        disabled={sameLayout(layout, board.defaultLayout) && editor.scroll === board.defaultScroll}
+      >
         <RotateCcw /> Reset
       </Button>
       <Button variant="ghost" size="sm" onClick={editor.cancel} disabled={saving}>

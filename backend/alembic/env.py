@@ -71,6 +71,9 @@ def run_migrations_online() -> None:
                 "then use alembic."
             )
         _run(connection)
+        # `inspect` above began a transaction, so `begin_transaction` joined it instead of committing its own;
+        # without this the CLI's migrations (and their version stamp) roll back on close.
+        connection.commit()
 
 
 def _run(connection) -> None:

@@ -71,19 +71,33 @@ function ModuleView({ id }: { id: number }) {
   // Uncustomised modules (and Reset) use the user's default module layout, if they've set one.
   const appSettings = useAppSettings()
   const years = useYears()
-  const board = useMemo(() => moduleBoard(appSettings.data?.default_module_layout ?? null), [appSettings.data])
+  const board = useMemo(
+    () => moduleBoard(appSettings.data?.default_module_layout ?? null, appSettings.data?.default_module_scroll ?? false),
+    [appSettings.data],
+  )
   const [savingDefault, setSavingDefault] = useState(false)
-  const editor = useLayoutEditor(board, module?.dashboard_layout ?? null, async (layout) => {
-    await updateModule(id, { dashboard_layout: layout })
-    await refetch()
-  })
+  const editor = useLayoutEditor(
+    board,
+    module?.dashboard_layout ?? null,
+    module?.dashboard_scroll ?? null,
+    async ({ layout, scroll }) => {
+      await updateModule(id, { dashboard_layout: layout, dashboard_scroll: scroll })
+      await refetch()
+    },
+  )
   const { layout, editing } = editor
+
+  // Whether this page already matches the default module page: the layout and whether it scrolls.
+  const isDefault = sameLayout(layout, board.defaultLayout) && editor.scroll === board.defaultScroll
 
   // Every module without its own layout starts from this one from now on.
   async function makeDefault() {
     setSavingDefault(true)
     try {
-      await saveAppSettings({ default_module_layout: sameLayout(layout, MODULE_DEFAULT_LAYOUT) ? null : layout })
+      await saveAppSettings({
+        default_module_layout: sameLayout(layout, MODULE_DEFAULT_LAYOUT) ? null : layout,
+        default_module_scroll: editor.scroll,
+      })
     } finally {
       setSavingDefault(false)
     }
@@ -198,10 +212,10 @@ function ModuleView({ id }: { id: number }) {
                 variant="ghost"
                 size="sm"
                 onClick={makeDefault}
-                disabled={savingDefault || sameLayout(layout, board.defaultLayout)}
+                disabled={savingDefault || isDefault}
                 title="Modules you haven't customised, and new ones, will use this layout"
               >
-                <Star /> {sameLayout(layout, board.defaultLayout) ? 'Default layout' : 'Make default'}
+                <Star /> {isDefault ? 'Default layout' : 'Make default'}
               </Button>
             }
           >
@@ -232,6 +246,7 @@ function ModuleView({ id }: { id: number }) {
           <DashboardGrid
             widgets={MODULE_WIDGETS}
             layout={layout}
+            scroll={editor.scroll}
             editing={editing}
             onLayoutChange={editor.setDraft}
             renderWidget={renderWidget}

@@ -76,7 +76,7 @@ def test_rejects_invalid_items(client: TestClient, item: dict) -> None:
 
 
 def test_rejects_too_many_items(client: TestClient) -> None:
-    layout = [{"i": f"w{n}", "x": 0, "y": n, "w": 1, "h": 1} for n in range(33)]
+    layout = [{"i": f"w{n}", "x": 0, "y": n, "w": 1, "h": 1} for n in range(65)]
     assert client.patch("/settings", json={"dashboard_layout": layout}).status_code == 422
 
 
@@ -93,3 +93,11 @@ def test_widget_instances_round_trip(client: TestClient) -> None:
 def test_rejects_oversized_widget_config(client: TestClient) -> None:
     layout = [{"i": "notepad", "type": "notepad", "config": {"text": "x" * 5000}, "x": 0, "y": 0, "w": 3, "h": 5}]
     assert client.patch("/settings", json={"dashboard_layout": layout}).status_code == 422
+
+
+@pytest.mark.parametrize("field", ["dashboard_scroll", "default_module_scroll"])
+def test_scroll_toggles_default_off_and_ignore_null(client: TestClient, field: str) -> None:
+    assert client.get("/settings").json()[field] is False
+    assert client.patch("/settings", json={field: True}).json()[field] is True
+    assert client.patch("/settings", json={field: None}).json()[field] is True
+    assert client.patch("/settings", json={field: False}).json()[field] is False

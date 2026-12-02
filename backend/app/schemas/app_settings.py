@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import ConfigDict, Field, field_validator
 
 from app.schemas.base import ApiModel
-from app.schemas.dashboard_layout import DashboardLayout
+from app.schemas.dashboard_layout import MAX_WIDGETS, DashboardLayout
 from app.services.ai import resolve_api_key
 from app.services.ai_models import (
     AI_MODEL_IDS,
@@ -41,6 +41,8 @@ class AppSettingsRead(ApiModel):
     dashboard_layout: DashboardLayout | None = None
     # Null: the frontend's built-in module layout.
     default_module_layout: DashboardLayout | None = None
+    dashboard_scroll: bool = False
+    default_module_scroll: bool = False
     setup_completed: bool = False
     auto_backup_enabled: bool = True
     auto_backup_interval_days: int = 1
@@ -81,9 +83,12 @@ class AppSettingsUpdate(ApiModel):
     gemini_api_key: str | None = Field(default=None, max_length=500)
     ai_model: str | None = None
     # A list sets the layout; null resets it to the default; omit to leave it unchanged.
-    dashboard_layout: DashboardLayout | None = Field(default=None, max_length=32)
+    dashboard_layout: DashboardLayout | None = Field(default=None, max_length=MAX_WIDGETS)
     # Same semantics as `dashboard_layout`, for module pages that haven't been customised.
-    default_module_layout: DashboardLayout | None = Field(default=None, max_length=32)
+    default_module_layout: DashboardLayout | None = Field(default=None, max_length=MAX_WIDGETS)
+    # Whether the Overview board (or, by default, module pages' boards) scrolls; null is ignored.
+    dashboard_scroll: bool | None = None
+    default_module_scroll: bool | None = None
     setup_completed: bool | None = None
     auto_backup_enabled: bool | None = None
     auto_backup_interval_days: int | None = Field(default=None, ge=1, le=30)

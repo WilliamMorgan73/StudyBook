@@ -39,6 +39,10 @@ class AppSettings(Base):
     # Starting layout for module pages that haven't been customised (`modules.dashboard_layout` is
     # null). Null means the frontend's built-in module layout (frontend/src/lib/moduleLayout.ts).
     default_module_layout: Mapped[list | None] = mapped_column(JSON)
+    # Whether the Overview board grows downwards and scrolls instead of fitting the screen (#106).
+    dashboard_scroll: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Same, for module pages that haven't set their own (`modules.dashboard_scroll` is null).
+    default_module_scroll: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     # False until the first-run setup page is finished or skipped; the frontend redirects to it.
     setup_completed: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
     # Scheduled backups to `settings.backup_dir` (`services/auto_backup.py`): on by default, daily, newest

@@ -134,3 +134,21 @@ def test_other_updates_leave_completed_at_alone(client: TestClient, module_id: i
     client.patch(f"/modules/{module_id}", json={"completed_at": "2026-06-20T14:30:00"})
     client.patch(f"/modules/{module_id}", json={"name": "Advanced Algorithms"})
     assert client.get(f"/modules/{module_id}").json()["completed_at"] == "2026-06-20T14:30:00"
+
+
+def test_scroll_defaults_to_null_and_follows_the_layout_rules(client: TestClient, module_id: int) -> None:
+    url = f"/modules/{module_id}"
+    assert client.get(url).json()["dashboard_scroll"] is None
+    assert client.patch(url, json={"dashboard_scroll": True}).status_code == 200
+    assert client.get(url).json()["dashboard_scroll"] is True
+    client.patch(url, json={"name": "Advanced Algorithms"})
+    assert client.get(url).json()["dashboard_scroll"] is True
+    client.patch(url, json={"dashboard_scroll": None})
+    assert client.get(url).json()["dashboard_scroll"] is None
+
+
+def test_scrolling_layout_can_hold_more_than_a_screen(client: TestClient, module_id: int) -> None:
+    layout = [{"i": f"pinned-{n}", "type": "pinned", "x": 0, "y": n * 4, "w": 12, "h": 4} for n in range(40)]
+    assert client.patch(f"/modules/{module_id}", json={"dashboard_layout": layout}).status_code == 200
+    too_many = layout + [{"i": f"pinned-{n}", "type": "pinned", "x": 0, "y": 0, "w": 1, "h": 1} for n in range(40, 65)]
+    assert client.patch(f"/modules/{module_id}", json={"dashboard_layout": too_many}).status_code == 422

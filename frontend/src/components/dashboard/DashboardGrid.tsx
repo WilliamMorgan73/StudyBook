@@ -20,6 +20,7 @@ import {
   DASHBOARD_COLUMNS,
   DASHBOARD_MARGIN,
   DASHBOARD_ROWS,
+  boardRows,
   cellAt,
   configureWidget,
   neighbourInDirection,
@@ -78,6 +79,11 @@ function withPositions<T extends Tile>(base: readonly T[], positions: readonly T
   })
 }
 
+/** The y (px, from the grid's top) of the gap below the first screen's rows, on a scrolling board. */
+function firstScreenBottom(rowHeight: number): number {
+  return DASHBOARD_MARGIN + DASHBOARD_ROWS * (rowHeight + DASHBOARD_MARGIN) - DASHBOARD_MARGIN / 2
+}
+
 /** Where a mouse or touch event happened, in viewport px. */
 function clientPoint(e: Event): { x: number; y: number } | null {
   if ('touches' in e) {
@@ -89,7 +95,7 @@ function clientPoint(e: Event): { x: number; y: number } | null {
 
 /**
  * The usual compactor (widgets float up, and push each other out of the way), except that a move
- * which would push a widget off the bottom of the board is refused: the layout stays as it was
+ * which would push a widget off the bottom of the board (`rows` tall) is refused: the layout stays as it was
  * before that step of the drag or resize. While the dragged widget is over another one, the board
  * shows the two swapped instead (or the layout from before the drag, if the swap won't fit), and
  * that's what a drop there keeps. A resize squeezes the widgets in the way (see `resizeTile`),
@@ -100,6 +106,7 @@ function useBoardCompactor(
   widgets: Record<string, WidgetInfo>,
   dragRef: RefObject<DragSession | null>,
   resizeRef: RefObject<ResizeSession | null>,
+  rows: number,
 ): Compactor {
   const lastFit = useRef<Layout | null>(null)
   return useMemo(
@@ -110,7 +117,7 @@ function useBoardCompactor(
         const resized = resize && getLayoutItem(layout, resize.id)
         if (resize && resized) {
           const { x, y, w, h } = resized
-          const out = resizeTile(widgets, resize.start, resize.id, { x, y, w, h })
+          const out = resizeTile(widgets, resize.start, resize.id, { x, y, w, h }, rows)
           if (out) resize.fit = withPositions(resize.start, out)
           lastFit.current = cloneLayout(resize.fit)
           return cloneLayout(resize.fit)
@@ -131,7 +138,7 @@ function useBoardCompactor(
         }
         const out = verticalCompactor.compact(layout, cols)
         const previous = lastFit.current
-        if (bottom(out) <= DASHBOARD_ROWS) {
+        if (bottom(out) <= rows) {
           // Cloned both ways, since the grid moves items in place while dragging.
           lastFit.current = cloneLayout(out)
           return out
@@ -141,19 +148,22 @@ function useBoardCompactor(
         return previous && sameWidgets(previous, out) ? cloneLayout(previous) : out
       },
     }),
-    [widgets, dragRef, resizeRef],
+    [widgets, dragRef, resizeRef, rows],
   )
 }
 
 /**
- * Lays the widgets out on a board DASHBOARD_COLUMNS wide and DASHBOARD_ROWS tall, stretched to fill
- * the height it's given (it scrolls only if rows would get shorter than the minimum, or when
- * stacked). While `editing`, widgets drag by their header and resize from any edge or corner, never
- * past the board's edges, and every move reports the new layout.
+ * Lays the widgets out on a board DASHBOARD_COLUMNS wide whose first DASHBOARD_ROWS rows are
+ * stretched to fill the height it's given. A fixed board is just those rows (it scrolls only if
+ * rows would get shorter than the minimum, or when stacked); a `scroll`ing one grows downwards past
+ * them, and the page scrolls to reach the rest. While `editing`, widgets drag by their header and
+ * resize from any edge or corner, never past the board's edges, and every move reports the new
+ * layout.
  */
 export function DashboardGrid<Id extends string>({
   widgets,
   layout,
+  scroll = false,
   editing,
   onLayoutChange,
   renderWidget,
@@ -161,6 +171,8 @@ export function DashboardGrid<Id extends string>({
   /** The board's widget registry, for each widget's title and minimum size. */
   widgets: Record<Id, WidgetInfo>
   layout: LayoutItem<Id>[]
+  /** The board grows downwards and scrolls instead of ending at the bottom of the screen (#106). */
+  scroll?: boolean
   editing: boolean
   onLayoutChange: (layout: LayoutItem<Id>[]) => void
   /** A widget, inside its `WidgetInstanceContext` (and, while editing, its `TileControlsContext`). */
@@ -176,7 +188,8 @@ export function DashboardGrid<Id extends string>({
     () => widgetsByInstance(widgets, JSON.parse(instances) as Pick<LayoutItem<Id>, 'i' | 'type'>[]),
     [widgets, instances],
   )
-  const compactor = useBoardCompactor(limits, dragRef, resizeRef)
+  const rows = boardRows(scroll)
+  const compactor = useBoardCompactor(limits, dragRef, resizeRef, rows)
   // The widget being dragged, the one a drop would swap it with, and whether that swap fits: the
   // target is outlined, and the dragged widget (always in view) says when it won't fit.
   const [swapHint, setSwapHint] = useState<{ id: string; target: string; fits: boolean } | null>(null)
@@ -194,12 +207,12 @@ export function DashboardGrid<Id extends string>({
     if (!drag || !point || !grid) return
     // Hit-tested against the layout from before the drag, since the swap preview moves the target
     // out from under the pointer.
-    const { col, row } = cellAt(point.x - grid.left, point.y - grid.top, width, rowHeight)
+    const { col, row } = cellAt(point.x - grid.left, point.y - grid.top, width, rowHeight, rows)
     const target = tileAt(drag.start, col, row, drag.id)
     if (target === drag.target) return
     if (drag.target && !target) drag.leftSwap = true
     drag.target = target
-    const swapped = target ? swapTiles(drag.start, drag.id, target) : null
+    const swapped = target ? swapTiles(drag.start, drag.id, target, rows) : null
     drag.swapped = swapped && withPositions(drag.start, swapped)
     setSwapHint(target ? { id: drag.id, target, fits: swapped !== null } : null)
     // The tile sliding aside to make room wobbles as it lands; a refused drop shakes its head.
@@ -232,7 +245,7 @@ export function DashboardGrid<Id extends string>({
   }
 
   function swap(id: string, other: string) {
-    apply(swapTiles(layout, id, other), `${titleOf(id)} swapped with ${titleOf(other)}`, `${titleOf(other)} won’t fit there`)
+    apply(swapTiles(layout, id, other, rows), `${titleOf(id)} swapped with ${titleOf(other)}`, `${titleOf(other)} won’t fit there`)
   }
 
   function controlsFor(id: string): TileControls {
@@ -253,15 +266,17 @@ export function DashboardGrid<Id extends string>({
           setAnnouncement(`${titleOf(id)} is at its smallest ${to.w < minW ? 'width' : 'height'}`)
           return
         }
-        const offBoard = to.x < 0 || to.y < 0 || to.x + to.w > DASHBOARD_COLUMNS || to.y + to.h > DASHBOARD_ROWS
-        const next = offBoard ? null : resizeTile(limits, layout, id, to)
+        // A widget is at most one screen tall, even on a board that scrolls.
+        const offBoard =
+          to.x < 0 || to.y < 0 || to.x + to.w > DASHBOARD_COLUMNS || to.y + to.h > rows || to.h > DASHBOARD_ROWS
+        const next = offBoard ? null : resizeTile(limits, layout, id, to, rows)
         const sized = next?.find((other) => other.i === id)
         apply(next, sized ? `${titleOf(id)} ${sized.w} wide, ${sized.h} tall` : '', mode === 'grow' ? `${titleOf(id)} can’t grow ${dir}` : `${titleOf(id)} can’t shrink from the ${dir}`)
       },
       swapOptions: () =>
         layout
           .filter((other) => other.i !== id)
-          .map((other) => ({ id: other.i, title: titleOf(other.i), fits: swapTiles(layout, id, other.i) !== null })),
+          .map((other) => ({ id: other.i, title: titleOf(other.i), fits: swapTiles(layout, id, other.i, rows) !== null })),
       swapWith: (other: string) => swap(id, other),
     }
   }
@@ -283,7 +298,16 @@ export function DashboardGrid<Id extends string>({
       ref={scrollerRef}
       className={`-m-4 h-[calc(100%+2rem)] overflow-y-auto rounded-2xl transition-colors ${editing ? 'bg-muted/50' : ''}`}
     >
-      <div ref={containerRef}>
+      <div ref={containerRef} className="relative">
+        {scroll && editing && !stacked && mounted && height > 0 && (
+          // Where the first screen ends, so it's clear what shows without scrolling. Before the grid,
+          // so the widgets paint over it and it only shows in the gaps.
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-4 border-t border-dashed border-muted-foreground/50"
+            style={{ top: firstScreenBottom(rowHeight) }}
+          />
+        )}
         {mounted &&
           height > 0 &&
           (stacked ? (
@@ -297,11 +321,20 @@ export function DashboardGrid<Id extends string>({
           ) : (
             <ReactGridLayout
               width={width}
-              layout={layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h, minW: limits[i].minW, minH: limits[i].minH }))}
+              layout={layout.map(({ i, x, y, w, h }) => ({
+                i,
+                x,
+                y,
+                w,
+                h,
+                minW: limits[i].minW,
+                minH: limits[i].minH,
+                maxH: DASHBOARD_ROWS,
+              }))}
               gridConfig={{
                 cols: DASHBOARD_COLUMNS,
                 rowHeight,
-                maxRows: DASHBOARD_ROWS,
+                maxRows: rows,
                 margin: [DASHBOARD_MARGIN, DASHBOARD_MARGIN],
                 containerPadding: [DASHBOARD_MARGIN, DASHBOARD_MARGIN],
               }}
@@ -309,7 +342,8 @@ export function DashboardGrid<Id extends string>({
               // Buttons in the header don't start a drag, except the grip.
               dragConfig={{
                 enabled: editing,
-                bounded: true,
+                // A scrolling board lets a widget go below the last row, into the space under it.
+                bounded: !scroll,
                 handle: `.${DRAG_HANDLE_CLASS}`,
                 cancel: `button:not([${DRAG_GRIP_ATTRIBUTE}])`,
               }}
@@ -362,6 +396,10 @@ export function DashboardGrid<Id extends string>({
               })}
             </ReactGridLayout>
           ))}
+        {scroll && editing && !stacked && mounted && height > 0 && (
+          // Room below the last row to drag widgets into.
+          <div aria-hidden style={{ height: Math.round(height / 2) }} />
+        )}
       </div>
       <div aria-live="polite" className="sr-only">
         {announcement}

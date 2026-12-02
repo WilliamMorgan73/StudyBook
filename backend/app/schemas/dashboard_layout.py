@@ -11,6 +11,9 @@ from pydantic import (
 from app.schemas.base import ApiModel
 
 DASHBOARD_COLUMNS = 12
+# Most widgets on one board; a scrolling board (#106) can hold more than fit on a screen. Matches the
+# frontend's MAX_WIDGETS (frontend/src/lib/dashboardLayout.ts).
+MAX_WIDGETS = 64
 # Widget settings are a few small fields (a time zone, an image id), never content.
 MAX_CONFIG_CHARS = 4096
 

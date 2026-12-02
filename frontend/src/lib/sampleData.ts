@@ -250,6 +250,7 @@ export function buildSampleData(now: Date, accent: string): SampleData {
     flashcards,
     related_modules: others,
     dashboard_layout: null,
+    dashboard_scroll: null,
     notes: 'Office hours moved to Thursday 3pm.\n\nAsk about the heap question from tutorial 6.',
     banner: null,
   }
