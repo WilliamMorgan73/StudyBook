@@ -50,7 +50,7 @@ Dialogs are opened from the `/` menu by `openDialogEffect` (a `StateEffect<Edito
 
 ## Block builder
 
-`InsertBlockDialog` (`markdown-editor/`) builds a callout or side box with a live preview, using `buildCalloutMarkdown`/`buildColumnsMarkdown`. `MarkdownEditor` owns it: the `/` menu's "Block…" command dispatches `openBlockDialogEffect`, picked up in `onUpdate`, and `SubmodulePage`'s **Insert** button calls `openBlockDialog()` on the `MarkdownEditorHandle` ref. The block goes at the cursor when opened (the end of the note if it was never focused) on its own lines, blank line above, with the cursor left on a fresh line below so it renders straight away; the dialog's `onCloseAutoFocus` refocuses the editor instead of Radix's trigger.
+`InsertBlockDialog` (`markdown-editor/`) builds a callout or side box with a live preview, using `buildCalloutMarkdown`/`buildColumnsMarkdown`. `MarkdownEditor` owns it: the `/` menu's "Block…" command dispatches `openBlockDialogEffect`, picked up in `onUpdate`, and `SubmodulePage`'s **Insert** button calls `openBlockDialog()` on the `MarkdownEditorHandle` ref. The block goes at the cursor when opened (the end of the note if it was never focused) on its own lines, blank line above, with the cursor left on a fresh line below so it renders straight away; the dialog's `onCloseAutoFocus` refocuses the editor instead of Radix's trigger. The handle's `insertText(markdown)` puts text in the same way without the dialog (the topic page's "Copy into notes"); both use `INSERT_BLOCK_EVENT`, so `onCommit` saves them.
 
 ## Gotchas
 

@@ -1,15 +1,4 @@
-import {
-  ExternalLink,
-  File,
-  FileText,
-  Film,
-  Image as ImageIcon,
-  Music,
-  Presentation,
-  ScanText,
-  Upload,
-  type LucideIcon,
-} from 'lucide-react'
+import { ExternalLink, ScanText, Upload } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useState } from 'react'
 
@@ -17,24 +6,12 @@ import { DeleteIconButton } from '@/components/DeleteIconButton'
 import { ExtractedTextDialog } from '@/components/ExtractedTextDialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { deleteAttachment, type Attachment, type AttachmentKind } from '@/lib/api'
+import { deleteAttachment, type Attachment } from '@/lib/api'
+import { KIND } from '@/lib/attachmentKinds'
+import { isViewable } from '@/lib/materialPane'
 import { listItem } from '@/lib/motion'
 import { formatFileSize } from '@/lib/utils'
 import { deleteWithUndo } from '@/lib/undoToast'
-
-const KIND: Record<AttachmentKind, { icon: LucideIcon; label: string }> = {
-  pdf: { icon: FileText, label: 'PDF' },
-  pptx: { icon: Presentation, label: 'Slides' },
-  image: { icon: ImageIcon, label: 'Image' },
-  video: { icon: Film, label: 'Video' },
-  audio: { icon: Music, label: 'Audio' },
-  other: { icon: File, label: 'File' },
-}
-
-/** Kinds the browser can show in the preview dialog; the rest open in a new tab. */
-function isPreviewable(kind: AttachmentKind): boolean {
-  return kind === 'pdf' || kind === 'image' || kind === 'video' || kind === 'audio'
-}
 
 /** "PDF, 1.2 MB": what the file is and how big, for under its name. */
 function fileDetails(attachment: Attachment): string {
@@ -42,8 +19,13 @@ function fileDetails(attachment: Attachment): string {
   return attachment.size_bytes === null ? label : `${label}, ${formatFileSize(attachment.size_bytes)}`
 }
 
-/** The file itself, at preview size: the browser's PDF viewer, an image, or a media player. */
-function PreviewBody({ attachment }: { attachment: Attachment }) {
+/**
+ * The file itself: the browser's PDF viewer, an image, or a media player. At preview size by
+ * default; `fill` stretches it to its container instead (the topic page's material pane).
+ */
+export function PreviewBody({ attachment, fill = false }: { attachment: Attachment; fill?: boolean }) {
+  const height = fill ? 'h-full' : 'h-[70vh]'
+  const maxHeight = fill ? 'max-h-full' : 'max-h-[70vh]'
   switch (attachment.kind) {
     case 'pdf':
       return (
@@ -51,19 +33,19 @@ function PreviewBody({ attachment }: { attachment: Attachment }) {
           // navpanes=0 hides the thumbnail sidebar Chrome otherwise opens.
           src={`${attachment.url}#view=FitH&navpanes=0`}
           title={attachment.filename}
-          className="block h-[70vh] w-full rounded-lg border-0 bg-muted"
+          className={`block ${height} w-full rounded-lg border-0 bg-muted`}
         />
       )
     case 'image':
       return (
-        <img src={attachment.url} alt={attachment.filename} className="mx-auto block max-h-[70vh] object-contain" />
+        <img src={attachment.url} alt={attachment.filename} className={`mx-auto block ${maxHeight} object-contain`} />
       )
     case 'video':
       return (
-        <video src={attachment.url} controls autoPlay className="block max-h-[70vh] w-full rounded-lg bg-black" />
+        <video src={attachment.url} controls autoPlay={!fill} className={`block ${maxHeight} w-full rounded-lg bg-black`} />
       )
     case 'audio':
-      return <audio src={attachment.url} controls autoPlay className="block w-full" />
+      return <audio src={attachment.url} controls autoPlay={!fill} className="block w-full" />
     default:
       return null
   }
@@ -201,7 +183,7 @@ export function AttachmentEmbeds({
                   exit="exit"
                   className="flex items-center gap-1 py-1.5 pr-1.5 pl-2 transition-colors hover:bg-muted/50"
                 >
-                  {isPreviewable(a.kind) ? (
+                  {isViewable(a.kind) ? (
                     <button
                       type="button"
                       title={`Preview ${a.filename}`}

@@ -1,4 +1,4 @@
-import { FileText, Paperclip } from 'lucide-react'
+import { Columns2, FileText, Paperclip } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { DeleteIconButton } from '@/components/DeleteIconButton'
@@ -12,11 +12,14 @@ export function AttachmentList({
   upload,
   onChanged,
   title,
+  onOpenBeside,
 }: {
   attachments: Attachment[]
   upload: (file: File) => Promise<Attachment>
   onChanged: () => void
   title?: string
+  /** Shows a file beside the notes instead of in a new tab (the topic page's material pane). */
+  onOpenBeside?: (attachmentId: number) => void
 }) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -79,6 +82,17 @@ export function AttachmentList({
               >
                 {a.filename}
               </a>
+              {onOpenBeside && (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label="Open beside notes"
+                  title="Open beside notes"
+                  onClick={() => onOpenBeside(a.id)}
+                >
+                  <Columns2 />
+                </Button>
+              )}
               {a.text_extractable && (
                 <Button
                   size="icon-sm"

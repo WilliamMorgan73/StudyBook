@@ -820,6 +820,11 @@ function linkClickHandler(onNavigateWikilink?: (title: string) => void) {
 export interface MarkdownEditorHandle {
   /** Opens the block builder, inserting at the cursor (or the end, if never focused). */
   openBlockDialog: () => void
+  /**
+   * Inserts markdown as its own block at the cursor (or the end, if never focused), like the
+   * block builder does, and asks for a save through `onCommit`.
+   */
+  insertText: (markdown: string) => void
 }
 
 const NO_ATTACHMENTS: readonly Attachment[] = []
@@ -893,7 +898,15 @@ export function MarkdownEditor({
     setDialog(kind)
   }
 
-  useImperativeHandle(ref, () => ({ openBlockDialog: () => openDialog('block') }))
+  useImperativeHandle(ref, () => ({
+    openBlockDialog: () => openDialog('block'),
+    insertText: (markdown: string) => {
+      const view = viewRef.current
+      if (!view) return
+      blockInsertPos.current = everFocused.current ? view.state.selection.main.head : view.state.doc.length
+      insertBlock(markdown)
+    },
+  }))
 
   useEffect(() => {
     if (!uploadError) return

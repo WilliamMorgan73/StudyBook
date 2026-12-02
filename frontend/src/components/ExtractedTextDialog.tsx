@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
+import type { Ref } from 'react'
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,7 +33,19 @@ export function ExtractedTextDialog({
   )
 }
 
-function ExtractedTextBody({ attachmentId }: { attachmentId: number }) {
+/**
+ * An Attachment's extracted markdown. `fill` lets the text grow to its container (which scrolls)
+ * instead of scrolling in a box of its own; `textRef` is the text's element, for reading selections.
+ */
+export function ExtractedTextBody({
+  attachmentId,
+  fill = false,
+  textRef,
+}: {
+  attachmentId: number
+  fill?: boolean
+  textRef?: Ref<HTMLPreElement>
+}) {
   const { data, loading, error } = useApiQuery(queryKeys.extractedText(attachmentId), () =>
     getAttachmentExtractedText(attachmentId),
   )
@@ -73,7 +86,10 @@ function ExtractedTextBody({ attachmentId }: { attachmentId: number }) {
           No text was extracted.
         </p>
       ) : (
-        <pre className="max-h-[60vh] overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+        <pre
+          ref={textRef}
+          className={`${fill ? '' : 'max-h-[60vh] overflow-auto '}rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap`}
+        >
           {data.markdown}
         </pre>
       )}
