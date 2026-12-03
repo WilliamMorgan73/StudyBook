@@ -87,3 +87,17 @@ export function overallOutlook(modules: (ModuleStanding & { credits: number | nu
     ? { kind: 'unreachable', needed, remainingWeight: remainingAvg }
     : { kind: 'needs', needed, remainingWeight: remainingAvg }
 }
+
+/** A one-line reading of `targetOutlook`, as Grade breakdown shows it. */
+export function outlookText(outlook: TargetOutlook) {
+  switch (outlook.kind) {
+    case 'final':
+      return `Finished on ${outlook.achieved.toFixed(1)}%`
+    case 'secured':
+      return 'Already secured'
+    case 'needs':
+      return `Needs ${Math.ceil(outlook.needed)}% across the other ${outlook.remainingWeight}% of the grade`
+    case 'unreachable':
+      return `Out of reach (would need ${Math.ceil(outlook.needed)}%)`
+  }
+}

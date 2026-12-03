@@ -9,6 +9,10 @@ export type AssignmentWidgetId =
   | 'checklist'
   | 'revisionPlan'
   | 'flashcards'
+  | 'weakestTopics'
+  | 'cardOfTheDay'
+  | 'lectures'
+  | 'gradeTarget'
   | 'files'
   | 'clock'
   | 'nowPlaying'
@@ -36,6 +40,38 @@ export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
     description: 'Cards for each topic this covers, and how many are due',
     minW: 3,
     minH: 3,
+    defaultW: 4,
+    defaultH: 5,
+  },
+  weakestTopics: {
+    title: 'Weakest topics',
+    description: 'The topics this covers, by how often you forget their cards',
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 5,
+  },
+  cardOfTheDay: {
+    title: 'Card of the day',
+    description: 'Review the due cards for the topics this covers, one at a time',
+    minW: 3,
+    minH: 4,
+    defaultW: 4,
+    defaultH: 6,
+  },
+  lectures: {
+    title: 'Lectures',
+    description: 'Lectures on the topics this covers, newest first',
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 5,
+  },
+  gradeTarget: {
+    title: 'Grade target',
+    description: 'What this needs for the module to hit your target',
+    minW: 3,
+    minH: 4,
     defaultW: 4,
     defaultH: 5,
   },

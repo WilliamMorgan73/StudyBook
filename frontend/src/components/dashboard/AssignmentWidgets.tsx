@@ -1,9 +1,10 @@
 import { Code2, ListChecks, SquarePlus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { AssignmentChecklist } from '@/components/AssignmentChecklist'
 import { AttachmentEmbeds } from '@/components/AttachmentEmbeds'
 import { useAssignmentData } from '@/components/dashboard/assignmentContext'
+import { LectureRow } from '@/components/dashboard/ModuleWidgets'
 import { FlashcardBrowser } from '@/components/flashcards/FlashcardBrowser'
 import { TopicCardList } from '@/components/flashcards/TopicCardList'
 import { MarkdownEditor } from '@/components/MarkdownEditor'
@@ -11,9 +12,12 @@ import { RevisionPlan } from '@/components/RevisionPlan'
 import { StudySession } from '@/components/StudySession'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { uploadAssignmentAttachment } from '@/lib/api'
+import { uploadAssignmentAttachment, type Assignment } from '@/lib/api'
 import { cardsByTopic, isDue } from '@/lib/flashcards'
+import { assignmentScore, outlookText, targetOutlook } from '@/lib/grades'
+import { useModuleGradeTarget } from '@/lib/moduleGradeTarget'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
 
 /** The live editor for the assignment's notes. */
@@ -172,5 +176,110 @@ export function FlashcardsWidget() {
         onChanged={refetchModule}
       />
     </>
+  )
+}
+
+/** A covered-topic widget's body, or `NoCoveredTopics` while the assignment covers none. */
+export function CoveredTopicsOnly({ children }: { children: ReactNode }) {
+  const { assignment } = useAssignmentData()
+  return assignment.covered_submodules.length === 0 ? <NoCoveredTopics /> : children
+}
+
+/** Lectures that covered any of the covered topics, newest first, each with those topics. */
+export function LecturesWidget() {
+  const { assignment, module } = useAssignmentData()
+  if (!module) return <Skeleton className="h-24 w-full" />
+  const covered = new Set(assignment.covered_submodules.map((s) => s.id))
+  const lectures = module.lectures
+    .filter((l) => l.submodules.some((s) => covered.has(s.id)))
+    .sort((a, b) => new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime())
+  if (lectures.length === 0) return <p className="text-sm text-muted-foreground">No lectures linked to these topics yet.</p>
+  return (
+    <ul className="divide-y">
+      {lectures.map((l) => (
+        <LectureRow key={l.id} lecture={l} color={module.color}>
+          <ul className="mt-1 flex flex-wrap gap-1">
+            {l.submodules
+              .filter((s) => covered.has(s.id))
+              .map((s) => (
+                <li
+                  key={s.id}
+                  className="rounded-full border px-2 py-px text-xs text-muted-foreground"
+                  style={{ borderColor: `${module.color}66` }}
+                >
+                  {s.title}
+                </li>
+              ))}
+          </ul>
+        </LectureRow>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * What this assignment needs for the module to finish on its target (the module page's Grade
+ * breakdown target, shared): the average still needed across everything ungraded, this included,
+ * or, once it's graded, its score and what the module now needs.
+ */
+export function GradeTargetWidget() {
+  const { assignment, module } = useAssignmentData()
+  if (!module) return <Skeleton className="h-24 w-full" />
+  return <GradeTargetBody key={module.id} assignmentId={assignment.id} moduleId={module.id} assignments={module.assignments} />
+}
+
+function GradeTargetBody({
+  assignmentId,
+  moduleId,
+  assignments,
+}: {
+  assignmentId: number
+  moduleId: number
+  assignments: Assignment[]
+}) {
+  const [target, setTarget] = useModuleGradeTarget(moduleId)
+  // The module's copy, so it matches the outlook; the page's own copy can be a refetch ahead.
+  const self = assignments.find((a) => a.id === assignmentId)
+  const outlook = targetOutlook(assignments, target)
+  const score = self ? assignmentScore(self) : null
+
+  let headline: string
+  if (score !== null) headline = `You got ${Math.round(score * 100)}%`
+  else if (outlook.kind === 'needs') headline = `You need ${Math.ceil(outlook.needed)}% on this`
+  else if (outlook.kind === 'secured') headline = 'Target secured'
+  else if (outlook.kind === 'unreachable') headline = 'Out of reach'
+  else headline = outlookText(outlook)
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <p className="text-2xl font-semibold tabular-nums">{headline}</p>
+      <p className="text-sm text-muted-foreground">
+        {self ? `Worth ${self.weight_percent}% of the module. ` : ''}
+        {score === null
+          ? outlook.kind === 'needs'
+            ? `That's the average needed across the ${outlook.remainingWeight}% of the grade still to be marked, this included.`
+            : outlook.kind === 'unreachable'
+              ? `It would need ${Math.ceil(outlook.needed)}% across everything left.`
+              : outlook.kind === 'secured'
+                ? 'The module is on target whatever this scores.'
+                : ''
+          : `The module: ${outlookText(outlook).replace(/^./, (c) => c.toLowerCase())}.`}
+      </p>
+      <div className="mt-auto flex items-center gap-2 border-t pt-2 text-sm">
+        <label htmlFor={`assignment-grade-target-${assignmentId}`} className="text-muted-foreground">
+          Module target
+        </label>
+        <Input
+          id={`assignment-grade-target-${assignmentId}`}
+          type="number"
+          min={1}
+          max={100}
+          defaultValue={target}
+          onChange={(e) => setTarget(e.target.value)}
+          className="h-7 w-16 tabular-nums"
+        />
+        <span className="text-muted-foreground">%</span>
+      </div>
+    </div>
   )
 }
