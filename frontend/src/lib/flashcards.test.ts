@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Flashcard } from '@/lib/api'
 
-import { cardMaturity, formatInterval, maturityCounts, nextReviewLabel } from './flashcards'
+import { cardMaturity, cardsByTopic, formatInterval, maturityCounts, nextReviewLabel } from './flashcards'
 
 function card(over: Partial<Flashcard>): Flashcard {
   return {
@@ -71,4 +71,28 @@ it.each([
   [548, '1.5 years'],
 ])('formatInterval(%i) → %s', (days, label) => {
   expect(formatInterval(days)).toBe(label)
+})
+
+describe('cardsByTopic', () => {
+  const topics = [
+    { id: 1, title: 'Sorting' },
+    { id: 2, title: 'Graphs' },
+  ]
+  const on = (id: number, submodule_id: number | null) => ({ id, submodule_id }) as Flashcard
+
+  it('groups by topic with a "No topic" row last, dropping empty topics (the module page)', () => {
+    const rows = cardsByTopic(topics, [on(1, 1), on(2, null), on(3, 7)], { loose: true, includeEmpty: false })
+    expect(rows.map((r) => [r.id, r.cards.map((c) => c.id)])).toEqual([
+      [1, [1]],
+      [null, [2, 3]],
+    ])
+  })
+
+  it('keeps empty topics and leaves out cards on other topics (covered topics)', () => {
+    const rows = cardsByTopic(topics, [on(1, 1), on(2, null), on(3, 7)], { loose: false, includeEmpty: true })
+    expect(rows.map((r) => [r.id, r.cards.map((c) => c.id)])).toEqual([
+      [1, [1]],
+      [2, []],
+    ])
+  })
 })

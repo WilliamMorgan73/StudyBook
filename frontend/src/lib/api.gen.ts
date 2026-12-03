@@ -571,10 +571,11 @@ export interface paths {
         };
         /**
          * List Due
-         * @description Due cards, optionally within a Module, one Submodule, or (`no_submodule`) those on no topic.
+         * @description Due cards, optionally within a Module, one Submodule, any of several (`submodule_ids`, repeated: an
+         *     assignment's covered topics), or (`no_submodule`) those on no topic.
          *
          *     Without a Module or Submodule (the Overview's lists), paused Modules' cards are left out (#146); asking for
-         *     one Module or Submodule still returns its cards, which is how a paused Module is studied anyway.
+         *     a Module or Submodules still returns their cards, which is how a paused Module is studied anyway.
          */
         get: operations["list_due_flashcards_due_get"];
         put?: never;
@@ -4058,6 +4059,7 @@ export interface operations {
             query?: {
                 module_id?: number | null;
                 submodule_id?: number | null;
+                submodule_ids?: number[] | null;
                 no_submodule?: boolean;
             };
             header?: never;

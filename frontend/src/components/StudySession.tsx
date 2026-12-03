@@ -18,6 +18,8 @@ const AGAIN = RATINGS.find((r) => r.rating === 'again')!.quality
 export interface StudyScope {
   moduleId?: number
   submoduleId?: number
+  /** Any of these topics' cards (an assignment's covered topics). */
+  submoduleIds?: number[]
   /** Only the Module's cards that are on no topic. */
   noTopic?: boolean
 }

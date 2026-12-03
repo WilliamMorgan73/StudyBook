@@ -80,3 +80,31 @@ export function ratingColor(quality: number, color: string): string {
   const strength = quality === 3 ? 35 : quality === 4 ? 65 : 100
   return `color-mix(in oklab, ${color} ${strength}%, transparent)`
 }
+
+export interface TopicCards {
+  /** null: the Module's cards that are on no topic. */
+  id: number | null
+  title: string
+  cards: Flashcard[]
+}
+
+/**
+ * Cards grouped under `topics`, in their order. `loose` adds a "No topic" row last for cards on no
+ * topic (or on a topic not listed); without it those cards are left out. `includeEmpty` keeps
+ * topics that have no cards, so the gaps show; otherwise empty rows are dropped.
+ */
+export function cardsByTopic(
+  topics: { id: number; title: string }[],
+  cards: Flashcard[],
+  { loose, includeEmpty }: { loose: boolean; includeEmpty: boolean },
+): TopicCards[] {
+  const rows: TopicCards[] = topics.map((s) => ({ id: s.id, title: s.title, cards: [] }))
+  const looseRow: TopicCards = { id: null, title: 'No topic', cards: [] }
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  for (const card of cards) {
+    const row = card.submodule_id === null ? undefined : byId.get(card.submodule_id)
+    if (row) row.cards.push(card)
+    else if (loose) looseRow.cards.push(card)
+  }
+  return [...rows.filter((r) => includeEmpty || r.cards.length > 0), ...(looseRow.cards.length > 0 ? [looseRow] : [])]
+}

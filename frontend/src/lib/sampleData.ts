@@ -201,7 +201,7 @@ export function buildSampleData(now: Date, accent: string): SampleData {
         done: done as boolean,
         created_at: iso(at(-7, 9)),
       })),
-      covered_submodules: [],
+      covered_submodules: [topic(1)],
       dashboard_layout: null,
       dashboard_scroll: null,
     },

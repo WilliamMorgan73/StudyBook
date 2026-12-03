@@ -168,3 +168,28 @@ def test_a_paused_module_drops_out_of_the_overview_due_lists_but_can_still_be_st
     assert due_ids() == {paused.id, loose.id, other.id}
     db.refresh(paused)
     assert (paused.due_at, paused.interval_days, paused.repetitions) == (DUE, 6, 2)
+
+
+def test_due_can_be_limited_to_several_topics(client, db):
+    card = make_card(db)  # Sorting, due
+    module_id = card.module_id
+    graphs = Submodule(module_id=module_id, title="Graphs", created_at=NOW, updated_at=NOW)
+    trees = Submodule(module_id=module_id, title="Trees", created_at=NOW, updated_at=NOW)
+    db.add_all([graphs, trees])
+    db.flush()
+    db.add_all(
+        [
+            Flashcard(module_id=module_id, submodule_id=card.submodule_id, front="Sorting", back="due", due_at=NOW),
+            Flashcard(module_id=module_id, submodule_id=graphs.id, front="Graphs", back="due", due_at=NOW),
+            Flashcard(module_id=module_id, submodule_id=trees.id, front="Trees", back="due", due_at=NOW),
+            Flashcard(module_id=module_id, front="Loose", back="due", due_at=NOW),
+        ]
+    )
+    # Asking for topics is a scoped request, so a paused module's cards still come back (#146).
+    db.get(Module, module_id).flashcards_paused = True
+    db.commit()
+
+    query = [("submodule_ids", card.submodule_id), ("submodule_ids", graphs.id)]
+    due = client.get("/flashcards/due", params=query).json()
+
+    assert sorted(c["front"] for c in due) == ["Graphs", "Quicksort average?", "Sorting"]
