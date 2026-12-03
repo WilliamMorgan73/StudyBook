@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,21 +39,25 @@ def list_flashcards(
 def list_due(
     module_id: int | None = None,
     submodule_id: int | None = None,
+    submodule_ids: list[int] | None = Query(default=None),
     no_submodule: bool = False,
     db: Session = Depends(get_db),
 ) -> list[FlashcardDue]:
-    """Due cards, optionally within a Module, one Submodule, or (`no_submodule`) those on no topic.
+    """Due cards, optionally within a Module, one Submodule, any of several (`submodule_ids`, repeated: an
+    assignment's covered topics), or (`no_submodule`) those on no topic.
 
     Without a Module or Submodule (the Overview's lists), paused Modules' cards are left out (#146); asking for
-    one Module or Submodule still returns its cards, which is how a paused Module is studied anyway.
+    a Module or Submodules still returns their cards, which is how a paused Module is studied anyway.
     """
     stmt = select(Flashcard).where(Flashcard.due_at <= datetime.now(UTC).replace(tzinfo=None))
-    if module_id is None and submodule_id is None:
+    if module_id is None and submodule_id is None and submodule_ids is None:
         stmt = stmt.join(Module, Flashcard.module_id == Module.id).where(Module.flashcards_paused.is_(False))
     if module_id is not None:
         stmt = stmt.where(Flashcard.module_id == module_id)
     if submodule_id is not None:
         stmt = stmt.where(Flashcard.submodule_id == submodule_id)
+    if submodule_ids is not None:
+        stmt = stmt.where(Flashcard.submodule_id.in_(submodule_ids))
     if no_submodule:
         stmt = stmt.where(Flashcard.submodule_id.is_(None))
     cards = db.scalars(stmt.order_by(Flashcard.due_at, Flashcard.id)).all()

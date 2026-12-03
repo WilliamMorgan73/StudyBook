@@ -1,6 +1,8 @@
 import {
   ChecklistWidget,
   FilesWidget,
+  FlashcardsAction,
+  FlashcardsWidget,
   NotesAction,
   NotesWidget,
   RevisionPlanWidget,
@@ -20,6 +22,7 @@ export const ASSIGNMENT_WIDGET_CONTENT: Record<AssignmentWidgetId, WidgetContent
   checklist: { body: <ChecklistWidget />, scroll: false },
   revisionPlan: { body: <RevisionPlanWidget />, scroll: false },
   files: { body: <FilesWidget />, scroll: false },
+  flashcards: { body: <FlashcardsWidget />, action: <FlashcardsAction /> },
   // Sizes itself to the widget.
   clock: { body: <ClockWidget />, scroll: false, settings: <ClockSettings /> },
   // Lays itself out to the widget's shape, like the clock.

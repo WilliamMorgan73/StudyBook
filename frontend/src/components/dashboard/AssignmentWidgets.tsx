@@ -1,12 +1,19 @@
-import { Code2, SquarePlus } from 'lucide-react'
+import { Code2, ListChecks, SquarePlus } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 import { AssignmentChecklist } from '@/components/AssignmentChecklist'
 import { AttachmentEmbeds } from '@/components/AttachmentEmbeds'
 import { useAssignmentData } from '@/components/dashboard/assignmentContext'
+import { FlashcardBrowser } from '@/components/flashcards/FlashcardBrowser'
+import { TopicCardList } from '@/components/flashcards/TopicCardList'
 import { MarkdownEditor } from '@/components/MarkdownEditor'
 import { RevisionPlan } from '@/components/RevisionPlan'
+import { StudySession } from '@/components/StudySession'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { uploadAssignmentAttachment } from '@/lib/api'
+import { cardsByTopic, isDue } from '@/lib/flashcards'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
 
 /** The live editor for the assignment's notes. */
@@ -81,5 +88,89 @@ export function FilesWidget() {
       upload={(file) => uploadAssignmentAttachment(assignment.id, file)}
       onChanged={refetch}
     />
+  )
+}
+
+/**
+ * What the widgets about the assignment's covered topics show when it covers none: a prompt that
+ * opens Settings, where they're picked.
+ */
+export function NoCoveredTopics() {
+  const { openSettings } = useAssignmentData()
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p className="text-sm text-muted-foreground">This shows the topics the assignment covers, and it doesn’t cover any yet.</p>
+      <Button size="sm" variant="outline" onClick={openSettings}>
+        <ListChecks /> Pick the topics this covers
+      </Button>
+    </div>
+  )
+}
+
+/** Study all: the due cards across every covered topic. */
+export function FlashcardsAction() {
+  const { assignment, module, refetchModule } = useAssignmentData()
+  if (!module || assignment.covered_submodules.length === 0) return null
+  return (
+    <StudySession
+      scope={{ submoduleIds: assignment.covered_submodules.map((s) => s.id) }}
+      title={assignment.title}
+      color={module.color}
+      onFinished={refetchModule}
+    />
+  )
+}
+
+/**
+ * The cards for each covered topic (`TopicCardList`), including topics with none so the gaps show,
+ * and the due total across them.
+ */
+export function FlashcardsWidget() {
+  const { assignment, module, refetchModule } = useAssignmentData()
+  const [browsing, setBrowsing] = useState<{ topic: number; startNew: boolean } | null>(null)
+  const covered = assignment.covered_submodules
+  const rows = useMemo(
+    () => (module ? cardsByTopic(covered, module.flashcards, { loose: false, includeEmpty: true }) : []),
+    [covered, module],
+  )
+
+  if (covered.length === 0) return <NoCoveredTopics />
+  if (!module) return <Skeleton className="h-28 w-full" />
+
+  const now = new Date()
+  const totalDue = rows.reduce((sum, r) => sum + r.cards.filter((c) => isDue(c, now)).length, 0)
+
+  return (
+    <>
+      <div className="space-y-3">
+        <p className="flex items-center gap-2 text-sm tabular-nums">
+          {module.flashcards_paused && (
+            <Badge variant="outline" title="Paused in Module settings: these cards don't come due on the Overview">
+              Paused
+            </Badge>
+          )}
+          {totalDue > 0 ? `${totalDue} due across covered topics` : 'All caught up'}
+        </p>
+        <TopicCardList
+          rows={rows}
+          moduleId={module.id}
+          color={module.color}
+          onStudied={refetchModule}
+          // Covered topics only, so there's no "No topic" row (null).
+          onEdit={(topic, startNew) => topic !== null && setBrowsing({ topic, startNew })}
+        />
+      </div>
+      <FlashcardBrowser
+        open={browsing !== null}
+        onOpenChange={(open) => !open && setBrowsing(null)}
+        moduleId={module.id}
+        topics={module.submodules}
+        color={module.color}
+        initialTopic={browsing ? `${browsing.topic}` : 'all'}
+        startWithNewCard={browsing?.startNew}
+        paused={module.flashcards_paused}
+        onChanged={refetchModule}
+      />
+    </>
   )
 }

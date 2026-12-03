@@ -122,6 +122,7 @@ export function AssignmentPage() {
       module={module}
       appSettings={appSettings}
       refetch={refetch}
+      refetchModule={refetchModule}
     />
   )
 }
@@ -131,11 +132,13 @@ function AssignmentView({
   module,
   appSettings,
   refetch,
+  refetchModule,
 }: {
   assignment: Assignment
   module: ModuleDetail | null
   appSettings: AppSettings | null
   refetch: () => Promise<void>
+  refetchModule: () => Promise<void>
 }) {
   const { moduleId } = useParams()
   const navigate = useNavigate()
@@ -203,6 +206,8 @@ function AssignmentView({
     module,
     appSettings,
     refetch,
+    refetchModule,
+    openSettings: () => setSettingsOpen(true),
     notes: {
       value: notes,
       onChange: updateNotes,

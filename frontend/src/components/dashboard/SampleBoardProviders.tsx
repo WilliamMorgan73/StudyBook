@@ -132,6 +132,8 @@ export function SampleAssignmentProvider({
     module: sample.module,
     appSettings: settings,
     refetch: noop,
+    refetchModule: noop,
+    openSettings: () => {},
     notes: {
       value: assignment.notes_markdown,
       onChange: () => {},

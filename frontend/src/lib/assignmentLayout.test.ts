@@ -22,7 +22,7 @@ describe('assignment boards', () => {
 
   it('drop the revision plan from a layout saved while the assignment was an exam', () => {
     const layout = normalizeLayout(assignmentBoard('coursework'), EXAM_DEFAULT_LAYOUT)
-    expect(layout.map((item) => item.type)).toEqual(['notes', 'checklist', 'files'])
+    expect(layout.map((item) => item.type)).toEqual(['notes', 'checklist', 'flashcards', 'files'])
   })
 
   it('only offer the revision plan on exams', () => {

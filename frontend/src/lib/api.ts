@@ -370,11 +370,21 @@ export function listFlashcards(filter: { moduleId?: number; submoduleId?: number
 }
 
 /** `noTopic`: only cards on no Submodule (combine with `moduleId`). */
-export function listDueFlashcards(scope: { moduleId?: number; submoduleId?: number; noTopic?: boolean }) {
+export function listDueFlashcards(scope: {
+  moduleId?: number
+  submoduleId?: number
+  submoduleIds?: number[]
+  noTopic?: boolean
+}) {
   return unwrap(
     api.GET('/flashcards/due', {
       params: {
-        query: { module_id: scope.moduleId, submodule_id: scope.submoduleId, no_submodule: scope.noTopic || undefined },
+        query: {
+          module_id: scope.moduleId,
+          submodule_id: scope.submoduleId,
+          submodule_ids: scope.submoduleIds,
+          no_submodule: scope.noTopic || undefined,
+        },
       },
     }),
   )

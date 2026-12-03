@@ -23,6 +23,10 @@ export interface AssignmentData {
   module: ModuleDetail | null
   appSettings: AppSettings | null
   refetch: () => Promise<void>
+  /** Refetches the module: its flashcards' counts after studying or editing cards. */
+  refetchModule: () => Promise<void>
+  /** Opens AssignmentSettingsDialog, e.g. to pick the topics this covers. */
+  openSettings: () => void
   notes: AssignmentNotes
   /** The Notes widget's editor, for its header's Insert. */
   editorRef: RefObject<MarkdownEditorHandle | null>

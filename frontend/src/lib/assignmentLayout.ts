@@ -4,7 +4,14 @@
 import { CLOCK_WIDGET, NOW_PLAYING_WIDGET, type Board, type LayoutItem, type WidgetInfo } from '@/lib/dashboardLayout'
 import type { AssignmentKind } from '@/lib/api'
 
-export type AssignmentWidgetId = 'notes' | 'checklist' | 'revisionPlan' | 'files' | 'clock' | 'nowPlaying'
+export type AssignmentWidgetId =
+  | 'notes'
+  | 'checklist'
+  | 'revisionPlan'
+  | 'flashcards'
+  | 'files'
+  | 'clock'
+  | 'nowPlaying'
 
 export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
   notes: { title: 'Notes', description: 'Plan, outline and draft', minW: 4, minH: 4, defaultW: 8, defaultH: 14 },
@@ -21,6 +28,14 @@ export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
     description: 'Revision sessions spread over the days before the exam',
     minW: 3,
     minH: 4,
+    defaultW: 4,
+    defaultH: 5,
+  },
+  flashcards: {
+    title: 'Flashcards',
+    description: 'Cards for each topic this covers, and how many are due',
+    minW: 3,
+    minH: 3,
     defaultW: 4,
     defaultH: 5,
   },
@@ -46,12 +61,13 @@ export const COURSEWORK_DEFAULT_LAYOUT: LayoutItem<AssignmentWidgetId>[] = [
   { i: 'files', type: 'files', x: 8, y: 7, w: 4, h: 7 },
 ]
 
-/** As coursework, with the revision plan between the checklist and the files. */
+/** As coursework, with the revision plan and the covered topics' flashcards between the checklist and the files. */
 export const EXAM_DEFAULT_LAYOUT: LayoutItem<AssignmentWidgetId>[] = [
   { i: 'notes', type: 'notes', x: 0, y: 0, w: 8, h: 14 },
-  { i: 'checklist', type: 'checklist', x: 8, y: 0, w: 4, h: 5 },
-  { i: 'revisionPlan', type: 'revisionPlan', x: 8, y: 5, w: 4, h: 5 },
-  { i: 'files', type: 'files', x: 8, y: 10, w: 4, h: 4 },
+  { i: 'checklist', type: 'checklist', x: 8, y: 0, w: 4, h: 3 },
+  { i: 'revisionPlan', type: 'revisionPlan', x: 8, y: 3, w: 4, h: 4 },
+  { i: 'flashcards', type: 'flashcards', x: 8, y: 7, w: 4, h: 4 },
+  { i: 'files', type: 'files', x: 8, y: 11, w: 4, h: 3 },
 ]
 
 export const EXAM_BOARD: Board<AssignmentWidgetId> = {
