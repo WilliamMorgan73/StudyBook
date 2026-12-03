@@ -6,7 +6,15 @@ import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
 import { useSampleData } from '@/lib/sampleData'
 
 /** A borderless textarea that fills its widget and saves on blur when the text changed. */
-export function NotepadArea({ value, onSave }: { value: string; onSave: (content: string) => Promise<unknown> }) {
+export function NotepadArea({
+  value,
+  onSave,
+  placeholder = 'Jot something down…',
+}: {
+  value: string
+  onSave: (content: string) => Promise<unknown>
+  placeholder?: string
+}) {
   const [content, setContent] = useState(value)
 
   useEffect(() => {
@@ -22,7 +30,7 @@ export function NotepadArea({ value, onSave }: { value: string; onSave: (content
       value={content}
       onChange={(e) => setContent(e.target.value)}
       onBlur={handleBlur}
-      placeholder="Jot something down…"
+      placeholder={placeholder}
       // Fills its dashboard widget however big that is, and scrolls inside it.
       className="min-h-0 w-full flex-1 resize-none overflow-y-auto border-0 bg-transparent p-0 text-sm shadow-none [field-sizing:fixed] focus-visible:ring-0"
     />

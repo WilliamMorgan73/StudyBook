@@ -28,6 +28,7 @@ const assignment: Assignment = {
   covered_submodules: [],
   dashboard_layout: null,
   dashboard_scroll: null,
+  word_limit: null,
 }
 
 const module: ModuleRead = { id: 3, name: 'Algorithms', code: null, color: '#3366ff', term: null, credits: null, completed_at: null, year_id: 1, flashcards_paused: false }
@@ -114,5 +115,26 @@ describe('AssignmentPage layout', () => {
     const saved = vi.mocked(updateAssignment).mock.calls[0][1]
     expect(saved.dashboard_layout?.map((item) => item.type)).toEqual(['notes', 'checklist'])
     expect(saved.dashboard_scroll).toBeNull()
+  })
+})
+
+describe('AssignmentPage header', () => {
+  it('leaves the description out while the Brief widget shows it', async () => {
+    vi.mocked(getAssignment).mockResolvedValueOnce({ ...assignment, description: 'Implement merge sort.' })
+    renderPage()
+    expect(await screen.findByTitle('Implement merge sort.')).toBeTruthy()
+    cleanup()
+
+    vi.mocked(getAssignment).mockResolvedValueOnce({
+      ...assignment,
+      description: 'Implement merge sort.',
+      dashboard_layout: [
+        { i: 'notes', type: 'notes', x: 0, y: 0, w: 8, h: 14 },
+        { i: 'brief', type: 'brief', x: 8, y: 0, w: 4, h: 5 },
+      ],
+    })
+    renderPage()
+    expect(await screen.findByText('Brief')).toBeTruthy()
+    expect(screen.queryByTitle('Implement merge sort.')).toBeNull()
   })
 })

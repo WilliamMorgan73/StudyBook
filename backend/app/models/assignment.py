@@ -33,6 +33,8 @@ class Assignment(Base):
     kind: Mapped[AssignmentKind] = mapped_column(
         Enum(AssignmentKind, native_enum=False), default=AssignmentKind.coursework, server_default="coursework"
     )
+    # The coursework's word limit, which the assignment page's Word count widget measures the notes against (#176).
+    word_limit: Mapped[int | None]
     # Exam-only; for exams `due_at` is the exam start.
     duration_minutes: Mapped[int | None]
     location: Mapped[str | None] = mapped_column(String(200))

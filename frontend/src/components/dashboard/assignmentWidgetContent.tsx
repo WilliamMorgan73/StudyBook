@@ -1,4 +1,5 @@
 import {
+  BriefWidget,
   ChecklistWidget,
   CoveredTopicsOnly,
   FilesWidget,
@@ -9,6 +10,8 @@ import {
   NotesAction,
   NotesWidget,
   RevisionPlanWidget,
+  TimeBudgetWidget,
+  WordCountWidget,
 } from '@/components/dashboard/AssignmentWidgets'
 import { AssignmentCardOfTheDayWidget } from '@/components/dashboard/CardOfTheDayWidget'
 import { ClockSettings, ClockWidget } from '@/components/dashboard/ClockWidget'
@@ -50,6 +53,9 @@ export const ASSIGNMENT_WIDGET_CONTENT: Record<AssignmentWidgetId, WidgetContent
     ),
   },
   gradeTarget: { body: <GradeTargetWidget /> },
+  brief: { body: <BriefWidget />, scroll: false },
+  timeBudget: { body: <TimeBudgetWidget /> },
+  wordCount: { body: <WordCountWidget /> },
   // Sizes itself to the widget.
   clock: { body: <ClockWidget />, scroll: false, settings: <ClockSettings /> },
   // Lays itself out to the widget's shape, like the clock.

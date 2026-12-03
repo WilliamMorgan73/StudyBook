@@ -138,6 +138,7 @@ LATER_COLUMNS = {
     ("app_settings", "default_module_scroll"),  # 4dc83d475574
     ("assignments", "dashboard_layout"),  # c3e8a1f5d9b7
     ("assignments", "dashboard_scroll"),  # c3e8a1f5d9b7
+    ("assignments", "word_limit"),  # d4f9b2c6e8a1
 }
 
 
