@@ -1,21 +1,20 @@
-import { ArrowLeft, Code2, FileX, RotateCcw, Settings as SettingsIcon, SquarePlus } from 'lucide-react'
+import { ArrowLeft, FileX, RotateCcw, Settings as SettingsIcon } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { AssignmentChecklist } from '@/components/AssignmentChecklist'
 import { AssignmentCompletion } from '@/components/AssignmentCompletion'
 import { AssignmentSettingsDialog } from '@/components/AssignmentSettingsDialog'
-import { AttachmentEmbeds } from '@/components/AttachmentEmbeds'
 import { Countdown } from '@/components/Countdown'
-import { DashboardGrid } from '@/components/dashboard/DashboardGrid'
-import { DashboardWidget } from '@/components/dashboard/DashboardWidget'
+import { AssignmentContext, type AssignmentData } from '@/components/dashboard/assignmentContext'
+import { ASSIGNMENT_WIDGET_CONTENT } from '@/components/dashboard/assignmentWidgetContent'
+import { Board } from '@/components/dashboard/Board'
 import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
 import { useLayoutEditor } from '@/components/dashboard/useLayoutEditor'
 import { ErrorState } from '@/components/ErrorState'
-import { MarkdownEditor, type MarkdownEditorHandle } from '@/components/MarkdownEditor'
+import type { MarkdownEditorHandle } from '@/components/MarkdownEditor'
 import { PageHeader } from '@/components/PageHeader'
-import { RevisionPlan, RevisionSessionFromUrl } from '@/components/RevisionPlan'
+import { RevisionSessionFromUrl } from '@/components/RevisionPlan'
 import { ServerOfflineState } from '@/components/ServerOfflineState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -30,10 +29,8 @@ import {
   type Assignment,
   type ModuleDetail,
 } from '@/lib/api'
-import { ASSIGNMENT_WIDGETS, assignmentBoard, type AssignmentWidgetId } from '@/lib/assignmentLayout'
-import type { LayoutItem } from '@/lib/dashboardLayout'
+import { assignmentBoard } from '@/lib/assignmentLayout'
 import { examEndsAt } from '@/lib/exam'
-import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
 import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
 
 function formatDate(iso: string) {
@@ -166,7 +163,7 @@ function AssignmentView({
       await refetch()
     },
   )
-  const { layout, editing } = editor
+  const { editing } = editor
 
   const overdue =
     assignment.status !== 'graded' && assignment.due_at !== null && new Date(assignment.due_at) < new Date()
@@ -199,84 +196,21 @@ function AssignmentView({
     }
   }
 
-  function widgetContent(type: AssignmentWidgetId): { body: ReactNode; action?: ReactNode; scroll?: boolean } {
-    switch (type) {
-      case 'notes':
-        return {
-          action: (
-            <div className="-my-1 -mr-2 flex items-center">
-              <Button variant="ghost" size="sm" onClick={() => editorRef.current?.openBlockDialog()}>
-                <SquarePlus /> Insert
-              </Button>
-              <Button variant={sourceMode ? 'secondary' : 'ghost'} size="sm" onClick={() => setSourceMode((s) => !s)}>
-                <Code2 /> Source
-              </Button>
-            </div>
-          ),
-          body: (
-            <MarkdownEditor
-              ref={editorRef}
-              value={notes}
-              onChange={updateNotes}
-              onBlur={saveNotes}
-              onCommit={saveNotes}
-              attachments={assignment.attachments}
-              foldStorageKey={`assignment:${assignment.id}`}
-              onUploadFile={uploadToNotes}
-              sourceMode={sourceMode}
-              placeholder="Plan the work, draft an outline, collect quotes…"
-              minHeight="10rem"
-              onNavigateWikilink={handleNavigateWikilink}
-              fontSize={appSettings?.note_font_size}
-              tableAlign={appSettings?.table_alignment}
-              keybinds={
-                appSettings
-                  ? {
-                      bold: appSettings.keybind_bold,
-                      italic: appSettings.keybind_italic,
-                      code: appSettings.keybind_code,
-                      wikilink: appSettings.keybind_wikilink,
-                    }
-                  : DEFAULT_KEYBINDS
-              }
-            />
-          ),
-        }
-      case 'checklist':
-        return {
-          body: <AssignmentChecklist assignmentId={id} todos={assignment.todos} color={module?.color} onChanged={refetch} />,
-          scroll: false,
-        }
-      case 'revisionPlan':
-        return { body: <RevisionPlan exam={assignment} color={module?.color} />, scroll: false }
-      case 'files':
-        return {
-          body: (
-            <AttachmentEmbeds
-              attachments={assignment.attachments}
-              upload={(file) => uploadAssignmentAttachment(id, file)}
-              onChanged={refetch}
-            />
-          ),
-          scroll: false,
-        }
-    }
-  }
-
-  function renderWidget(item: LayoutItem<AssignmentWidgetId>, slot: number) {
-    const { body, action, scroll } = widgetContent(item.type)
-    return (
-      <DashboardWidget
-        title={ASSIGNMENT_WIDGETS[item.type].title}
-        slot={slot + 1}
-        editing={editing}
-        onRemove={() => editor.remove(item.i)}
-        action={action}
-        scroll={scroll}
-      >
-        {body}
-      </DashboardWidget>
-    )
+  const data: AssignmentData = {
+    assignment,
+    module,
+    appSettings,
+    refetch,
+    notes: {
+      value: notes,
+      onChange: updateNotes,
+      save: saveNotes,
+      upload: uploadToNotes,
+      navigateWikilink: handleNavigateWikilink,
+      sourceMode,
+      setSourceMode,
+    },
+    editorRef,
   }
 
   return (
@@ -361,20 +295,9 @@ function AssignmentView({
       </div>
 
       <div className="min-h-0 flex-1 px-6 py-4">
-        {editing && layout.length === 0 && (
-          <p className="py-16 text-center text-sm text-muted-foreground">
-            This page is empty. Use <span className="font-medium text-foreground">Add widget</span> to put something
-            on it.
-          </p>
-        )}
-        <DashboardGrid
-          widgets={ASSIGNMENT_WIDGETS}
-          layout={layout}
-          scroll={editor.scroll}
-          editing={editing}
-          onLayoutChange={editor.setDraft}
-          renderWidget={renderWidget}
-        />
+        <AssignmentContext value={data}>
+          <Board editor={editor} content={ASSIGNMENT_WIDGET_CONTENT} emptyMessage="This page is empty." slotOffset={1} />
+        </AssignmentContext>
       </div>
 
       <RevisionSessionFromUrl />

@@ -4,8 +4,7 @@ import { Settings } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { AppSettingsDialog, type SettingsCategory } from '@/components/AppSettingsDialog'
-import { DashboardGrid } from '@/components/dashboard/DashboardGrid'
-import { DashboardWidget } from '@/components/dashboard/DashboardWidget'
+import { Board } from '@/components/dashboard/Board'
 import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
 import { OVERVIEW_WIDGET_CONTENT } from '@/components/dashboard/overviewWidgetContent'
 import { OverviewContext, type OverviewData } from '@/components/dashboard/overviewContext'
@@ -20,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { YearSwitcher } from '@/components/YearSwitcher'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 import { onSettingsRequest, wantsSettings } from '@/lib/commandPalette'
-import { OVERVIEW_BOARD, WIDGETS, type LayoutItem, type WidgetId } from '@/lib/dashboardLayout'
+import { OVERVIEW_BOARD } from '@/lib/dashboardLayout'
 import { saveAppSettings, useAppSettings, useModules, useYears } from '@/lib/queries'
 import { currentYear, modulesInYear } from '@/lib/years'
 
@@ -58,7 +57,7 @@ export function Overview() {
       await saveAppSettings({ dashboard_layout: layout, dashboard_scroll: scroll ?? OVERVIEW_BOARD.defaultScroll })
     },
   )
-  const { layout, editing } = editor
+  const { layout } = editor
 
   const thisYear = currentYear(years.data, appSettings.data)
 
@@ -82,22 +81,6 @@ export function Overview() {
     agendaPlaced: layout.some((item) => item.type === 'agenda'),
     moduleName: (id) => modules.data?.find((m) => m.id === id)?.name ?? 'Unknown module',
     moduleColor: (id) => modules.data?.find((m) => m.id === id)?.color ?? 'var(--muted-foreground)',
-  }
-
-  function renderWidget(item: LayoutItem<WidgetId>, slot: number) {
-    const { body, scroll, settings } = OVERVIEW_WIDGET_CONTENT[item.type]
-    return (
-      <DashboardWidget
-        title={item.type === 'agenda' ? selectedDayLabel(calendar.selected) : WIDGETS[item.type].title}
-        slot={slot}
-        editing={editing}
-        onRemove={() => editor.remove(item.i)}
-        scroll={scroll}
-        settings={settings}
-      >
-        {body}
-      </DashboardWidget>
-    )
   }
 
   return (
@@ -150,19 +133,11 @@ export function Overview() {
           </div>
         ) : (
           <OverviewContext value={overview}>
-            {editing && layout.length === 0 && (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                Your overview is empty. Use <span className="font-medium text-foreground">Add widget</span> to put
-                something on it.
-              </p>
-            )}
-            <DashboardGrid
-              widgets={WIDGETS}
-              layout={layout}
-              scroll={editor.scroll}
-              editing={editing}
-              onLayoutChange={editor.setDraft}
-              renderWidget={renderWidget}
+            <Board
+              editor={editor}
+              content={OVERVIEW_WIDGET_CONTENT}
+              emptyMessage="Your overview is empty."
+              titleOf={(type) => (type === 'agenda' ? selectedDayLabel(calendar.selected) : undefined)}
             />
           </OverviewContext>
         )}
