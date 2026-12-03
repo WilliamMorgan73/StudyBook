@@ -1,19 +1,21 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
+import { useAssignmentData } from '@/components/dashboard/assignmentContext'
 import { useOverview } from '@/components/dashboard/overviewContext'
 import { useWidgetConfig } from '@/components/dashboard/widgetInstance'
 import { FlashcardFace } from '@/components/FlashcardFace'
 import { LoadSwap } from '@/components/LoadSwap'
+import type { StudyScope } from '@/components/StudySession'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WidgetError } from '@/components/WidgetError'
-import { listDueFlashcards, reviewFlashcard } from '@/lib/api'
+import { listDueFlashcards, reviewFlashcard, type Flashcard, type FlashcardDue } from '@/lib/api'
 import { CARD_OF_THE_DAY_CONFIG } from '@/lib/cardOfTheDay'
 import { FORGOTTEN_BELOW, formatInterval } from '@/lib/flashcards'
 import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
-import { useSampleData } from '@/lib/sampleData'
+import { useSampleData, type SampleData } from '@/lib/sampleData'
 import { RATINGS } from '@/lib/study'
 import { cn } from '@/lib/utils'
 
@@ -22,17 +24,26 @@ import { cn } from '@/lib/utils'
  * ratings and scheduling as a study session, and the next due card takes its place. When the
  * queue runs out it fetches again, so cards rated Again come back once they're due.
  */
-export function CardOfTheDayWidget() {
-  const [cfg] = useWidgetConfig(CARD_OF_THE_DAY_CONFIG)
-  const { moduleColor, moduleName } = useOverview()
+function CardQueue({
+  scope,
+  sampleCards,
+  colorOf,
+  labelOf,
+  empty,
+}: {
+  /** Which due cards (`listDueFlashcards`). */
+  scope: StudyScope
+  /** The same scope's cards in a preview. */
+  sampleCards: (sample: SampleData) => FlashcardDue[]
+  colorOf: (card: FlashcardDue) => string
+  /** The line above the card: its module, or its topic. */
+  labelOf: (card: FlashcardDue) => string
+  /** Shown when nothing is due, given how many were reviewed here. */
+  empty: (reviewed: number) => ReactNode
+}) {
   const sample = useSampleData()
-  const scope = cfg.moduleId === null ? {} : { moduleId: cfg.moduleId }
-  const due = useApiQuery(
-    withSample(sample, queryKeys.dueFlashcards(scope)),
-    () =>
-      sample
-        ? Promise.resolve(sample.dueFlashcards.filter((c) => cfg.moduleId === null || c.module_id === cfg.moduleId))
-        : listDueFlashcards(scope),
+  const due = useApiQuery(withSample(sample, queryKeys.dueFlashcards(scope)), () =>
+    sample ? Promise.resolve(sampleCards(sample)) : listDueFlashcards(scope),
   )
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
@@ -67,7 +78,7 @@ export function CardOfTheDayWidget() {
     }
   }
 
-  const color = card ? moduleColor(card.module_id) : 'var(--primary)'
+  const color = card ? colorOf(card) : 'var(--primary)'
 
   return (
     <>
@@ -75,14 +86,12 @@ export function CardOfTheDayWidget() {
       <LoadSwap loading={due.loading && !due.data} skeleton={<Skeleton className="h-32 w-full" />}>
         {due.data &&
           (!card ? (
-            <p className="text-sm text-muted-foreground">
-              {reviewed > 0 ? `All done: ${reviewed} reviewed. No more cards due.` : 'No cards due.'}
-            </p>
+            empty(reviewed)
           ) : (
             <div className="flex min-h-full flex-col gap-2">
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{moduleName(card.module_id)}</span>
+                <span className="min-w-0 flex-1 truncate">{labelOf(card)}</span>
                 <span className="shrink-0 tabular-nums">
                   {queue.length - index} due{reviewed > 0 ? ` · ${reviewed} done` : ''}
                 </span>
@@ -129,6 +138,61 @@ export function CardOfTheDayWidget() {
           ))}
       </LoadSwap>
     </>
+  )
+}
+
+export function CardOfTheDayWidget() {
+  const [cfg] = useWidgetConfig(CARD_OF_THE_DAY_CONFIG)
+  const { moduleColor, moduleName } = useOverview()
+  return (
+    <CardQueue
+      scope={cfg.moduleId === null ? {} : { moduleId: cfg.moduleId }}
+      sampleCards={(sample) => sample.dueFlashcards.filter((c) => cfg.moduleId === null || c.module_id === cfg.moduleId)}
+      colorOf={(card) => moduleColor(card.module_id)}
+      labelOf={(card) => moduleName(card.module_id)}
+      empty={(reviewed) => (
+        <p className="text-sm text-muted-foreground">
+          {reviewed > 0 ? `All done: ${reviewed} reviewed. No more cards due.` : 'No cards due.'}
+        </p>
+      )}
+    />
+  )
+}
+
+/** When the next of `cards` comes due: "Thu" within a week, else "12 Jan". Null if none is upcoming. */
+function nextDueLabel(cards: Flashcard[], now: Date): string | null {
+  const next = Math.min(...cards.map((c) => new Date(c.due_at).getTime()).filter((t) => t > now.getTime()))
+  if (!Number.isFinite(next)) return null
+  const date = new Date(next)
+  return next - now.getTime() < 6 * 24 * 60 * 60 * 1000
+    ? date.toLocaleDateString(undefined, { weekday: 'short' })
+    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
+
+/**
+ * Card of the day for an assignment's covered topics (#175): their due cards only, labelled by
+ * topic. With none due it says when the next one is.
+ */
+export function AssignmentCardOfTheDayWidget() {
+  const { assignment, module } = useAssignmentData()
+  const ids = assignment.covered_submodules.map((s) => s.id)
+  const titles = new Map(assignment.covered_submodules.map((s) => [s.id, s.title]))
+  const color = module?.color ?? 'var(--primary)'
+  const [now] = useState(() => new Date())
+  const next = module ? nextDueLabel(module.flashcards.filter((c) => c.submodule_id !== null && titles.has(c.submodule_id)), now) : null
+  return (
+    <CardQueue
+      scope={{ submoduleIds: ids }}
+      sampleCards={(sample) => sample.dueFlashcards.filter((c) => c.submodule_id !== null && ids.includes(c.submodule_id))}
+      colorOf={() => color}
+      labelOf={(card) => (card.submodule_id !== null ? titles.get(card.submodule_id) : undefined) ?? 'No topic'}
+      empty={(reviewed) => (
+        <p className="text-sm text-muted-foreground">
+          {reviewed > 0 ? `All done: ${reviewed} reviewed. ` : ''}Nothing due across these topics.
+          {next && ` Next card due ${next}.`}
+        </p>
+      )}
+    />
   )
 }
 

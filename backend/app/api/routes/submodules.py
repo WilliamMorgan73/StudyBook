@@ -39,10 +39,14 @@ def list_submodules(search: str | None = None, db: Session = Depends(get_db)) ->
 
 @router.get("/weakest", response_model=list[WeakTopic])
 def list_weakest_submodules(
-    limit: int = Query(5, ge=1, le=50), module_id: int | None = None, db: Session = Depends(get_db)
+    limit: int = Query(5, ge=1, le=50),
+    module_id: int | None = None,
+    submodule_ids: list[int] | None = Query(default=None),
+    db: Session = Depends(get_db),
 ) -> list[WeakTopic]:
-    """Topics with the worst weakness scores (the revision planner's), weakest first. Topics with no
-    Flashcards are left out: there's nothing to score them on."""
+    """Topics with the worst weakness scores (the revision planner's), weakest first, optionally only
+    among `submodule_ids` (repeated: an assignment's covered topics). Topics with no Flashcards are
+    left out: there's nothing to score them on."""
     query = (
         select(
             Submodule.id, Submodule.title, Submodule.module_id, Module.name.label("module_name"), func.count(Flashcard.id).label("cards")
@@ -54,6 +58,8 @@ def list_weakest_submodules(
     )
     if module_id is not None:
         query = query.where(Submodule.module_id == module_id)
+    if submodule_ids is not None:
+        query = query.where(Submodule.id.in_(submodule_ids))
     rows = db.execute(query).all()
     weakness = submodule_weakness(db, [r.id for r in rows])
     topics = [

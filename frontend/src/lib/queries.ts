@@ -42,7 +42,7 @@ export const queryKeys = {
   submodulesIndex: ['submodules', 'index'],
   submoduleAISource: (id: number, rawPdfIds: number[]) => ['submodule', id, 'aiSource', rawPdfIds],
   extractedText: (attachmentId: number) => ['attachment', attachmentId, 'extractedText'],
-  weakestTopics: (filter: { limit?: number; moduleId?: number }) => ['weakestTopics', filter],
+  weakestTopics: (filter: { limit?: number; moduleId?: number; submoduleIds?: number[] }) => ['weakestTopics', filter],
   flashcards: (filter: { moduleId?: number; submoduleId?: number }) => ['flashcards', 'list', filter],
   dueFlashcards: (scope: { moduleId?: number; submoduleId?: number; submoduleIds?: number[]; noTopic?: boolean }) => ['flashcards', 'due', scope],
   flashcardReviews: (id: number, lastReviewedAt: string | null) => ['flashcards', 'reviews', id, lastReviewedAt],

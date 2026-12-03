@@ -1,6 +1,6 @@
 import { Layers, Plus } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AddAssignmentDialog } from '@/components/AddAssignmentDialog'
@@ -23,11 +23,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WidgetError } from '@/components/WidgetError'
-import { ASSIGNMENT_STATUS_LABEL, updateModule, updateTodo, type Assignment, type Submodule } from '@/lib/api'
+import { ASSIGNMENT_STATUS_LABEL, updateModule, updateTodo, type Assignment, type Lecture, type Submodule } from '@/lib/api'
 import { DAY_LIST_CONFIG } from '@/lib/dayList'
 import { examEndsAt } from '@/lib/exam'
 import { cardsByTopic, isDue } from '@/lib/flashcards'
-import { assignmentContribution, assignmentScore, targetOutlook, type TargetOutlook } from '@/lib/grades'
+import { assignmentContribution, assignmentScore, outlookText, targetOutlook } from '@/lib/grades'
+import { useModuleGradeTarget } from '@/lib/moduleGradeTarget'
 import { assignmentRingSegments } from '@/lib/progress'
 import { revisionSessionUrl } from '@/lib/revision'
 import { useElementSize } from '@/lib/useElementSize'
@@ -466,6 +467,28 @@ function examDetails(exam: Assignment) {
 /** How many upcoming lectures the Lectures widget lists; it scrolls past what fits. */
 const LECTURE_LIMIT = 20
 
+/**
+ * One lecture: marker, title, when · how long · where, and its teaching week. `children` go under
+ * the details (e.g. the topics it covered).
+ */
+export function LectureRow({ lecture: l, color, children }: { lecture: Lecture; color: string; children?: ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 py-1.5 text-sm">
+      <EventMarker kind="lecture" color={color} className="shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{l.title}</p>
+        <p className="truncate text-muted-foreground">
+          {[formatDateTime(l.scheduled_at), l.duration_minutes ? `${l.duration_minutes} min` : null, l.location]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+        {children}
+      </div>
+      {l.week_number !== null && <Badge variant="outline">Week {l.week_number}</Badge>}
+    </li>
+  )
+}
+
 export function LecturesWidget() {
   const { module } = useModuleData()
   const [now] = useState(() => Date.now())
@@ -478,53 +501,19 @@ export function LecturesWidget() {
   return (
     <ul className="divide-y">
       {lectures.map((l) => (
-        <li key={l.id} className="flex items-center gap-3 py-1.5 text-sm">
-          <EventMarker kind="lecture" color={module.color} className="shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">{l.title}</p>
-            <p className="truncate text-muted-foreground">
-              {[formatDateTime(l.scheduled_at), l.duration_minutes ? `${l.duration_minutes} min` : null, l.location]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </div>
-          {l.week_number !== null && <Badge variant="outline">Week {l.week_number}</Badge>}
-        </li>
+        <LectureRow key={l.id} lecture={l} color={module.color} />
       ))}
     </ul>
   )
 }
 
-const TARGET_KEY = (moduleId: number) => `studybook.gradeTarget.${moduleId}`
-const DEFAULT_TARGET = 70
-
-function readTarget(moduleId: number): number {
-  try {
-    const stored = Number(localStorage.getItem(TARGET_KEY(moduleId)))
-    return stored > 0 && stored <= 100 ? stored : DEFAULT_TARGET
-  } catch {
-    return DEFAULT_TARGET
-  }
-}
-
 /** Each assignment's weight, score and share of the grade, and what's needed to hit a target. */
 export function GradesWidget() {
   const { module } = useModuleData()
-  const [target, setTarget] = useState(() => readTarget(module.id))
+  const [target, changeTarget] = useModuleGradeTarget(module.id)
   const assignments = [...module.assignments].sort((a, b) => b.weight_percent - a.weight_percent)
   const totalWeight = module.assignments.reduce((sum, a) => sum + a.weight_percent, 0)
   const outlook = targetOutlook(module.assignments, target)
-
-  function changeTarget(value: string) {
-    const next = Number(value)
-    if (!(next > 0 && next <= 100)) return
-    setTarget(next)
-    try {
-      localStorage.setItem(TARGET_KEY(module.id), String(next))
-    } catch {
-      // Storage blocked: the target just won't be remembered.
-    }
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -594,19 +583,6 @@ export function GradesWidget() {
       </div>
     </div>
   )
-}
-
-function outlookText(outlook: TargetOutlook) {
-  switch (outlook.kind) {
-    case 'final':
-      return `Finished on ${outlook.achieved.toFixed(1)}%`
-    case 'secured':
-      return 'Already secured'
-    case 'needs':
-      return `Needs ${Math.ceil(outlook.needed)}% across the other ${outlook.remainingWeight}% of the grade`
-    case 'unreachable':
-      return `Out of reach (would need ${Math.ceil(outlook.needed)}%)`
-  }
 }
 
 /** Unticked checklist items from every assignment in the module, by assignment. */

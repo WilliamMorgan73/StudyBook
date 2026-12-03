@@ -78,3 +78,13 @@ def test_limits_and_filters_by_module(client, seeded):
 
 def test_weakest_is_not_read_as_a_submodule_id(client, seeded):
     assert client.get("/submodules/weakest", params={"limit": 0}).status_code == 422
+
+
+def test_filters_to_several_topics(client, db, seeded):
+    ids = {s.title: s.id for s in db.query(Submodule)}
+    query = [("submodule_ids", ids["Sorting"]), ("submodule_ids", ids["Graphs"]), ("submodule_ids", ids["No cards"])]
+
+    body = client.get("/submodules/weakest", params=query).json()
+
+    # Ranked among the listed topics only; the one with no cards has nothing to score.
+    assert [t["title"] for t in body] == ["Graphs", "Sorting"]

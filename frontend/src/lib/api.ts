@@ -343,9 +343,13 @@ export function listSubmodulesIndex(search?: string) {
 }
 
 /** Topics with cards, weakest first (`GET /submodules/weakest`). */
-export function listWeakestTopics(filter: { limit?: number; moduleId?: number } = {}) {
+export function listWeakestTopics(filter: { limit?: number; moduleId?: number; submoduleIds?: number[] } = {}) {
   return unwrap(
-    api.GET('/submodules/weakest', { params: { query: { limit: filter.limit || undefined, module_id: filter.moduleId } } }),
+    api.GET('/submodules/weakest', {
+      params: {
+        query: { limit: filter.limit || undefined, module_id: filter.moduleId, submodule_ids: filter.submoduleIds },
+      },
+    }),
   )
 }
 

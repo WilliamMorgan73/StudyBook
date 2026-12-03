@@ -1,15 +1,20 @@
 import {
   ChecklistWidget,
+  CoveredTopicsOnly,
   FilesWidget,
   FlashcardsAction,
   FlashcardsWidget,
+  GradeTargetWidget,
+  LecturesWidget,
   NotesAction,
   NotesWidget,
   RevisionPlanWidget,
 } from '@/components/dashboard/AssignmentWidgets'
+import { AssignmentCardOfTheDayWidget } from '@/components/dashboard/CardOfTheDayWidget'
 import { ClockSettings, ClockWidget } from '@/components/dashboard/ClockWidget'
 import type { WidgetContent } from '@/components/dashboard/DashboardWidget'
 import { NowPlayingWidget } from '@/components/dashboard/NowPlayingWidget'
+import { AssignmentWeakestTopicsWidget } from '@/components/dashboard/WeakestTopicsWidget'
 import type { AssignmentWidgetId } from '@/lib/assignmentLayout'
 
 /**
@@ -23,6 +28,28 @@ export const ASSIGNMENT_WIDGET_CONTENT: Record<AssignmentWidgetId, WidgetContent
   revisionPlan: { body: <RevisionPlanWidget />, scroll: false },
   files: { body: <FilesWidget />, scroll: false },
   flashcards: { body: <FlashcardsWidget />, action: <FlashcardsAction /> },
+  weakestTopics: {
+    body: (
+      <CoveredTopicsOnly>
+        <AssignmentWeakestTopicsWidget />
+      </CoveredTopicsOnly>
+    ),
+  },
+  cardOfTheDay: {
+    body: (
+      <CoveredTopicsOnly>
+        <AssignmentCardOfTheDayWidget />
+      </CoveredTopicsOnly>
+    ),
+  },
+  lectures: {
+    body: (
+      <CoveredTopicsOnly>
+        <LecturesWidget />
+      </CoveredTopicsOnly>
+    ),
+  },
+  gradeTarget: { body: <GradeTargetWidget /> },
   // Sizes itself to the widget.
   clock: { body: <ClockWidget />, scroll: false, settings: <ClockSettings /> },
   // Lays itself out to the widget's shape, like the clock.

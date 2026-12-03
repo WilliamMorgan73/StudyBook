@@ -1033,8 +1033,9 @@ export interface paths {
         };
         /**
          * List Weakest Submodules
-         * @description Topics with the worst weakness scores (the revision planner's), weakest first. Topics with no
-         *     Flashcards are left out: there's nothing to score them on.
+         * @description Topics with the worst weakness scores (the revision planner's), weakest first, optionally only
+         *     among `submodule_ids` (repeated: an assignment's covered topics). Topics with no Flashcards are
+         *     left out: there's nothing to score them on.
          */
         get: operations["list_weakest_submodules_submodules_weakest_get"];
         put?: never;
@@ -5298,6 +5299,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 module_id?: number | null;
+                submodule_ids?: number[] | null;
             };
             header?: never;
             path?: never;
