@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, getAssignment, type Assignment, type ModuleRead } from '@/lib/api'
+import { ApiError, getAssignment, updateAssignment, type Assignment, type ModuleRead } from '@/lib/api'
+import type { LayoutItem } from '@/lib/dashboardLayout'
 import { renderWithQuery } from '@/test/renderWithQuery'
 
 import { AssignmentPage } from './AssignmentPage'
@@ -25,6 +26,8 @@ const assignment: Assignment = {
   attachments: [],
   todos: [],
   covered_submodules: [],
+  dashboard_layout: null,
+  dashboard_scroll: null,
 }
 
 const module: ModuleRead = { id: 3, name: 'Algorithms', code: null, color: '#3366ff', term: null, credits: null, completed_at: null, year_id: 1, flashcards_paused: false }
@@ -34,6 +37,18 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   getAssignment: vi.fn(async () => assignment),
   getModule: vi.fn(async () => module),
   getAppSettings: vi.fn(() => new Promise(() => {})),
+  updateAssignment: vi.fn(async () => assignment),
+}))
+
+// The real grid waits to measure its box, which jsdom never gives it: lay the widgets out in order.
+vi.mock('@/components/dashboard/DashboardGrid', () => ({
+  DashboardGrid: ({
+    layout,
+    renderWidget,
+  }: {
+    layout: LayoutItem[]
+    renderWidget: (item: LayoutItem, slot: number) => React.ReactNode
+  }) => layout.map((item, slot) => <div key={item.i}>{renderWidget(item, slot)}</div>),
 }))
 
 afterEach(cleanup)
@@ -77,5 +92,27 @@ describe('AssignmentPage load failures', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Retry connection/ }))
     expect(await screen.findByText(/Merge sort runs in/)).toBeTruthy()
+  })
+})
+
+describe('AssignmentPage layout', () => {
+  it('shows the coursework widgets, and saves the layout once a widget is removed', async () => {
+    renderPage()
+
+    expect(await screen.findByText('Notes')).toBeTruthy()
+    expect(screen.getByText('Checklist')).toBeTruthy()
+    expect(screen.getByText('Files')).toBeTruthy()
+    // Coursework has no revision plan.
+    expect(screen.queryByText('Revision plan')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit layout/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Files' }))
+    expect(screen.queryByText('Files')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Done/ }))
+
+    await waitFor(() => expect(updateAssignment).toHaveBeenCalled())
+    const saved = vi.mocked(updateAssignment).mock.calls[0][1]
+    expect(saved.dashboard_layout?.map((item) => item.type)).toEqual(['notes', 'checklist'])
+    expect(saved.dashboard_scroll).toBeNull()
   })
 })

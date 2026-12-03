@@ -136,6 +136,8 @@ LATER_COLUMNS = {
     ("modules", "dashboard_scroll"),  # 4dc83d475574
     ("app_settings", "dashboard_scroll"),  # 4dc83d475574
     ("app_settings", "default_module_scroll"),  # 4dc83d475574
+    ("assignments", "dashboard_layout"),  # c3e8a1f5d9b7
+    ("assignments", "dashboard_scroll"),  # c3e8a1f5d9b7
 }
 
 
@@ -146,7 +148,7 @@ def _create_schema_before_years(engine) -> MetaData:
     for table in Base.metadata.sorted_tables:
         if table.name == "years":
             continue
-        if table.name in ("modules", "app_settings"):
+        if table.name in {name for name, _ in LATER_COLUMNS}:
             columns = [c._copy() for c in table.columns if (table.name, c.name) not in LATER_COLUMNS]
             if table.name == "app_settings":
                 columns.append(Column("max_credits", Integer))

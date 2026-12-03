@@ -1,6 +1,6 @@
 import { ArrowLeft, Code2, FileX, RotateCcw, Settings as SettingsIcon, SquarePlus } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { AssignmentChecklist } from '@/components/AssignmentChecklist'
@@ -8,10 +8,14 @@ import { AssignmentCompletion } from '@/components/AssignmentCompletion'
 import { AssignmentSettingsDialog } from '@/components/AssignmentSettingsDialog'
 import { AttachmentEmbeds } from '@/components/AttachmentEmbeds'
 import { Countdown } from '@/components/Countdown'
+import { DashboardGrid } from '@/components/dashboard/DashboardGrid'
+import { DashboardWidget } from '@/components/dashboard/DashboardWidget'
+import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
+import { useLayoutEditor } from '@/components/dashboard/useLayoutEditor'
 import { ErrorState } from '@/components/ErrorState'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/components/MarkdownEditor'
 import { PageHeader } from '@/components/PageHeader'
-import { RevisionPlan } from '@/components/RevisionPlan'
+import { RevisionPlan, RevisionSessionFromUrl } from '@/components/RevisionPlan'
 import { ServerOfflineState } from '@/components/ServerOfflineState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -26,6 +30,8 @@ import {
   type Assignment,
   type ModuleDetail,
 } from '@/lib/api'
+import { ASSIGNMENT_WIDGETS, assignmentBoard, type AssignmentWidgetId } from '@/lib/assignmentLayout'
+import type { LayoutItem } from '@/lib/dashboardLayout'
 import { examEndsAt } from '@/lib/exam'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
 import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
@@ -150,6 +156,18 @@ function AssignmentView({
     setNotes(value)
   }
 
+  const board = useMemo(() => assignmentBoard(assignment.kind), [assignment.kind])
+  const editor = useLayoutEditor(
+    board,
+    assignment.dashboard_layout ?? null,
+    assignment.dashboard_scroll ?? null,
+    async ({ layout, scroll }) => {
+      await updateAssignment(id, { dashboard_layout: layout, dashboard_scroll: scroll })
+      await refetch()
+    },
+  )
+  const { layout, editing } = editor
+
   const overdue =
     assignment.status !== 'graded' && assignment.due_at !== null && new Date(assignment.due_at) < new Date()
   const isExam = assignment.kind === 'exam'
@@ -181,12 +199,94 @@ function AssignmentView({
     }
   }
 
+  function widgetContent(type: AssignmentWidgetId): { body: ReactNode; action?: ReactNode; scroll?: boolean } {
+    switch (type) {
+      case 'notes':
+        return {
+          action: (
+            <div className="-my-1 -mr-2 flex items-center">
+              <Button variant="ghost" size="sm" onClick={() => editorRef.current?.openBlockDialog()}>
+                <SquarePlus /> Insert
+              </Button>
+              <Button variant={sourceMode ? 'secondary' : 'ghost'} size="sm" onClick={() => setSourceMode((s) => !s)}>
+                <Code2 /> Source
+              </Button>
+            </div>
+          ),
+          body: (
+            <MarkdownEditor
+              ref={editorRef}
+              value={notes}
+              onChange={updateNotes}
+              onBlur={saveNotes}
+              onCommit={saveNotes}
+              attachments={assignment.attachments}
+              foldStorageKey={`assignment:${assignment.id}`}
+              onUploadFile={uploadToNotes}
+              sourceMode={sourceMode}
+              placeholder="Plan the work, draft an outline, collect quotes…"
+              minHeight="10rem"
+              onNavigateWikilink={handleNavigateWikilink}
+              fontSize={appSettings?.note_font_size}
+              tableAlign={appSettings?.table_alignment}
+              keybinds={
+                appSettings
+                  ? {
+                      bold: appSettings.keybind_bold,
+                      italic: appSettings.keybind_italic,
+                      code: appSettings.keybind_code,
+                      wikilink: appSettings.keybind_wikilink,
+                    }
+                  : DEFAULT_KEYBINDS
+              }
+            />
+          ),
+        }
+      case 'checklist':
+        return {
+          body: <AssignmentChecklist assignmentId={id} todos={assignment.todos} color={module?.color} onChanged={refetch} />,
+          scroll: false,
+        }
+      case 'revisionPlan':
+        return { body: <RevisionPlan exam={assignment} color={module?.color} />, scroll: false }
+      case 'files':
+        return {
+          body: (
+            <AttachmentEmbeds
+              attachments={assignment.attachments}
+              upload={(file) => uploadAssignmentAttachment(id, file)}
+              onChanged={refetch}
+            />
+          ),
+          scroll: false,
+        }
+    }
+  }
+
+  function renderWidget(item: LayoutItem<AssignmentWidgetId>, slot: number) {
+    const { body, action, scroll } = widgetContent(item.type)
+    return (
+      <DashboardWidget
+        title={ASSIGNMENT_WIDGETS[item.type].title}
+        slot={slot + 1}
+        editing={editing}
+        onRemove={() => editor.remove(item.i)}
+        action={action}
+        scroll={scroll}
+      >
+        {body}
+      </DashboardWidget>
+    )
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <PageHeader
         left={
+          // While editing, Tab sticks to the layout controls (finish or cancel the edit to leave).
           <Link
             to={`/modules/${moduleId}`}
+            tabIndex={editing ? -1 : undefined}
             aria-label={`Back to ${module?.name ?? 'module'}`}
             className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
@@ -195,17 +295,11 @@ function AssignmentView({
           </Link>
         }
         right={
-          <>
-            <Button variant="ghost" size="sm" onClick={() => editorRef.current?.openBlockDialog()}>
-              <SquarePlus /> Insert
-            </Button>
-            <Button variant={sourceMode ? 'secondary' : 'ghost'} size="sm" onClick={() => setSourceMode((s) => !s)}>
-              <Code2 /> Source
-            </Button>
+          <LayoutEditControls editor={editor} menuLabel={isExam ? 'Add to this exam' : 'Add to this assignment'}>
             <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}>
               <SettingsIcon /> Settings
             </Button>
-          </>
+          </LayoutEditControls>
         }
       />
 
@@ -266,49 +360,24 @@ function AssignmentView({
         )}
       </div>
 
-      {/* Fills the rest of the viewport: on large screens the notes and the side column each scroll
-          on their own; in one column, this area scrolls instead. */}
-      <div className="grid min-h-0 flex-1 gap-x-6 gap-y-6 overflow-y-auto px-6 py-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_26rem]">
-        <main className="min-w-0 overflow-y-auto rounded-xl border bg-card px-6 py-5 max-lg:max-h-[60vh] sm:px-8 sm:py-6">
-          <MarkdownEditor
-            ref={editorRef}
-            value={notes}
-            onChange={updateNotes}
-            onBlur={saveNotes}
-            onCommit={saveNotes}
-            attachments={assignment.attachments}
-            foldStorageKey={`assignment:${assignment.id}`}
-            onUploadFile={uploadToNotes}
-            sourceMode={sourceMode}
-            placeholder="Plan the work, draft an outline, collect quotes…"
-            minHeight="40vh"
-            onNavigateWikilink={handleNavigateWikilink}
-            fontSize={appSettings?.note_font_size}
-            tableAlign={appSettings?.table_alignment}
-            keybinds={
-              appSettings
-                ? {
-                    bold: appSettings.keybind_bold,
-                    italic: appSettings.keybind_italic,
-                    code: appSettings.keybind_code,
-                    wikilink: appSettings.keybind_wikilink,
-                  }
-                : DEFAULT_KEYBINDS
-            }
-          />
-        </main>
-
-        <aside className="space-y-5 lg:overflow-y-auto lg:pr-1">
-          <AssignmentChecklist assignmentId={id} todos={assignment.todos} color={module?.color} onChanged={refetch} />
-          {isExam && <RevisionPlan exam={assignment} color={module?.color} />}
-          <AttachmentEmbeds
-            attachments={assignment.attachments}
-            upload={(file) => uploadAssignmentAttachment(id, file)}
-            onChanged={refetch}
-          />
-        </aside>
+      <div className="min-h-0 flex-1 px-6 py-4">
+        {editing && layout.length === 0 && (
+          <p className="py-16 text-center text-sm text-muted-foreground">
+            This page is empty. Use <span className="font-medium text-foreground">Add widget</span> to put something
+            on it.
+          </p>
+        )}
+        <DashboardGrid
+          widgets={ASSIGNMENT_WIDGETS}
+          layout={layout}
+          scroll={editor.scroll}
+          editing={editing}
+          onLayoutChange={editor.setDraft}
+          renderWidget={renderWidget}
+        />
       </div>
 
+      <RevisionSessionFromUrl />
       <AssignmentSettingsDialog
         moduleId={Number(moduleId)}
         assignment={assignment}

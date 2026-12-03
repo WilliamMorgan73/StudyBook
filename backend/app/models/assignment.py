@@ -40,6 +40,10 @@ class Assignment(Base):
     # each covered Submodule's weakness score then, keyed by str(id). The baseline for the replan signal.
     revision_planned_at: Mapped[datetime | None]
     revision_planned_weakness: Mapped[dict[str, float] | None] = mapped_column(JSON)
+    # The assignment page's board (#63); null means the default for its kind, kept in the frontend.
+    dashboard_layout: Mapped[list | None] = mapped_column(JSON)
+    # Whether that board grows downwards and scrolls; null means the default (it doesn't).
+    dashboard_scroll: Mapped[bool | None]
 
     module: Mapped["Module"] = relationship(back_populates="assignments")  # noqa: F821
     attachments: Mapped[list["Attachment"]] = relationship(back_populates="assignment", cascade="all, delete-orphan")  # noqa: F821

@@ -124,6 +124,8 @@ export function buildSampleData(now: Date, accent: string): SampleData {
     attachments: [],
     todos: [],
     covered_submodules: [topic(0), topic(1), topic(2)],
+    dashboard_layout: null,
+    dashboard_scroll: null,
   }
   const assignments: Assignment[] = [
     {
@@ -143,6 +145,8 @@ export function buildSampleData(now: Date, accent: string): SampleData {
       attachments: [],
       todos: [],
       covered_submodules: [],
+      dashboard_layout: null,
+      dashboard_scroll: null,
     },
     {
       id: 9302,
@@ -172,6 +176,8 @@ export function buildSampleData(now: Date, accent: string): SampleData {
         created_at: iso(at(-7, 9)),
       })),
       covered_submodules: [],
+      dashboard_layout: null,
+      dashboard_scroll: null,
     },
     exam,
   ]

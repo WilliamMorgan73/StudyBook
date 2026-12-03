@@ -1,0 +1,74 @@
+// The assignment page's board (#63): its widget registry and a default layout per kind, saved per
+// assignment as `assignments.dashboard_layout` (null = the kind's default). See `lib/dashboardLayout.ts`.
+
+import type { Board, LayoutItem, WidgetInfo } from '@/lib/dashboardLayout'
+import type { AssignmentKind } from '@/lib/api'
+
+export type AssignmentWidgetId = 'notes' | 'checklist' | 'revisionPlan' | 'files'
+
+export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
+  notes: { title: 'Notes', description: 'Plan, outline and draft', minW: 4, minH: 4, defaultW: 8, defaultH: 14 },
+  checklist: {
+    title: 'Checklist',
+    description: 'The work broken into steps',
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 6,
+  },
+  revisionPlan: {
+    title: 'Revision plan',
+    description: 'Revision sessions spread over the days before the exam',
+    minW: 3,
+    minH: 4,
+    defaultW: 4,
+    defaultH: 5,
+  },
+  files: {
+    title: 'Files',
+    description: 'The brief, a rubric or slides',
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 4,
+  },
+}
+
+/** Widgets only exams have: a coursework board neither offers nor shows them. */
+const EXAM_ONLY: AssignmentWidgetId[] = ['revisionPlan']
+
+/** The page as it was before it was customisable: notes, with the checklist and files beside them. */
+export const COURSEWORK_DEFAULT_LAYOUT: LayoutItem<AssignmentWidgetId>[] = [
+  { i: 'notes', type: 'notes', x: 0, y: 0, w: 8, h: 14 },
+  { i: 'checklist', type: 'checklist', x: 8, y: 0, w: 4, h: 7 },
+  { i: 'files', type: 'files', x: 8, y: 7, w: 4, h: 7 },
+]
+
+/** As coursework, with the revision plan between the checklist and the files. */
+export const EXAM_DEFAULT_LAYOUT: LayoutItem<AssignmentWidgetId>[] = [
+  { i: 'notes', type: 'notes', x: 0, y: 0, w: 8, h: 14 },
+  { i: 'checklist', type: 'checklist', x: 8, y: 0, w: 4, h: 5 },
+  { i: 'revisionPlan', type: 'revisionPlan', x: 8, y: 5, w: 4, h: 5 },
+  { i: 'files', type: 'files', x: 8, y: 10, w: 4, h: 4 },
+]
+
+export const EXAM_BOARD: Board<AssignmentWidgetId> = {
+  widgets: ASSIGNMENT_WIDGETS,
+  defaultLayout: EXAM_DEFAULT_LAYOUT,
+  defaultScroll: false,
+}
+
+export const COURSEWORK_BOARD: Board<AssignmentWidgetId> = {
+  // Leaving the exam-only widgets out of the registry is what keeps them off the board:
+  // `normalizeLayout` drops them from a layout saved while the assignment was an exam, and
+  // "Add widget" doesn't offer them.
+  widgets: Object.fromEntries(
+    Object.entries(ASSIGNMENT_WIDGETS).filter(([id]) => !EXAM_ONLY.includes(id as AssignmentWidgetId)),
+  ) as Record<AssignmentWidgetId, WidgetInfo>,
+  defaultLayout: COURSEWORK_DEFAULT_LAYOUT,
+  defaultScroll: false,
+}
+
+export function assignmentBoard(kind: AssignmentKind): Board<AssignmentWidgetId> {
+  return kind === 'exam' ? EXAM_BOARD : COURSEWORK_BOARD
+}

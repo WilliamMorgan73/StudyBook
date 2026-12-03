@@ -87,7 +87,7 @@ function PreviewDialog({
 }
 
 /**
- * An Assignment's files as a compact list for the side rail: one row each (type icon, name, type
+ * An Assignment's files, as the body of the assignment page's Files widget: one row each (type icon, name, type
  * and size, actions). Clicking a row previews a PDF, image, video or audio file in a dialog; files
  * the browser can't show (PPTX, other) open in a new tab instead.
  */
@@ -128,38 +128,38 @@ export function AttachmentEmbeds({
   }
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-medium">
-          Files
-          {attachments.length > 0 && (
-            <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">{attachments.length}</span>
-          )}
-        </h2>
-        <input
-          ref={fileInput}
-          type="file"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) void handleUpload(file)
-          }}
-        />
-        <Button variant="ghost" size="sm" onClick={() => fileInput.current?.click()} disabled={uploading}>
-          <Upload /> {uploading ? 'Uploading…' : 'Upload'}
-        </Button>
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <input
+        ref={fileInput}
+        type="file"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) void handleUpload(file)
+        }}
+      />
+      {attachments.length > 0 && (
+        <div className="-mt-1 flex shrink-0 items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {attachments.length} {attachments.length === 1 ? 'file' : 'files'}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => fileInput.current?.click()} disabled={uploading} className="-mr-2">
+            <Upload /> {uploading ? 'Uploading…' : 'Upload'}
+          </Button>
+        </div>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {attachments.length === 0 ? (
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
+          disabled={uploading}
           className="w-full rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          Upload the brief, a rubric or slides to keep them beside your notes.
+          {uploading ? 'Uploading…' : 'Upload the brief, a rubric or slides to keep them beside your notes.'}
         </button>
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="-mx-(--card-spacing) min-h-0 flex-1 divide-y overflow-x-hidden overflow-y-auto overscroll-contain border-t">
           <AnimatePresence initial={false}>
             {attachments.map((a) => {
               const { icon: Icon } = KIND[a.kind]
@@ -181,7 +181,7 @@ export function AttachmentEmbeds({
                   initial="hidden"
                   animate="shown"
                   exit="exit"
-                  className="flex items-center gap-1 py-1.5 pr-1.5 pl-2 transition-colors hover:bg-muted/50"
+                  className="flex items-center gap-1 py-1.5 pr-2.5 pl-3 transition-colors hover:bg-muted/50"
                 >
                   {isViewable(a.kind) ? (
                     <button
@@ -223,6 +223,6 @@ export function AttachmentEmbeds({
       )}
       <PreviewDialog attachment={previewing} open={previewOpen} onOpenChange={setPreviewOpen} />
       <ExtractedTextDialog attachment={textOf} open={textOpen} onOpenChange={setTextOpen} />
-    </section>
+    </div>
   )
 }
