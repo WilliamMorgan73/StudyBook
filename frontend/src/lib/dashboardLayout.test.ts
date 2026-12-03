@@ -5,6 +5,7 @@ import {
   widgetPixelSize,
   addableWidgets,
   addWidget,
+  boardRows,
   canAddWidget,
   cellAt,
   edgeStep,
@@ -15,6 +16,8 @@ import {
   DASHBOARD_ROWS,
   DEFAULT_LAYOUT,
   fitRowHeight,
+  fitToBoard,
+  MAX_WIDGETS,
   layoutBottom,
   neighbourInDirection,
   nudgeTile,
@@ -131,6 +134,7 @@ describe('widget copies and settings', () => {
   const board: Board<'clock' | 'notes'> = {
     widgets: { clock: info({ multiple: true, config: clockConfig }), notes: info() },
     defaultLayout: [{ i: 'notes', type: 'notes', x: 0, y: 0, w: 3, h: 3 }],
+    defaultScroll: false,
   }
 
   it('reads a layout saved before copies existed as the widget its id names', () => {
@@ -663,5 +667,89 @@ describe('widget previews', () => {
     expect(fitScale({ width: 700, height: 200 }, { width: 350, height: 200 })).toBe(0.5)
     expect(fitScale({ width: 300, height: 400 }, { width: 350, height: 200 })).toBe(0.5)
     expect(fitScale({ width: 100, height: 100 }, { width: 350, height: 200 })).toBe(1)
+  })
+})
+
+describe('a board that grows downwards (#106)', () => {
+  const SCROLL = boardRows(true)
+  const sized = (minW: number, minH: number): WidgetInfo => ({ title: '', description: '', minW, minH, defaultW: minW, defaultH: minH })
+
+  it('is one screen tall unless it scrolls', () => {
+    expect(boardRows(false)).toBe(DASHBOARD_ROWS)
+    expect(SCROLL).toBeGreaterThan(DASHBOARD_ROWS)
+  })
+
+  it('adds a widget below a full first screen instead of giving up', () => {
+    const full: LayoutItem<WidgetId>[] = [{ i: 'notepad', type: 'notepad', x: 0, y: 0, w: 12, h: DASHBOARD_ROWS }]
+    expect(canAddWidget(OVERVIEW_BOARD, full, 'todo', SCROLL)).toBe(true)
+    expect(addWidget(OVERVIEW_BOARD, full, 'todo', SCROLL).at(-1)).toMatchObject({ i: 'todo', x: 0, y: DASHBOARD_ROWS })
+  })
+
+  it('keeps a layout taller than one screen as it is', () => {
+    const raw = [
+      { i: 'calendar', x: 0, y: 0, w: 6, h: 9 },
+      { i: 'progress', x: 6, y: 0, w: 6, h: 13 },
+      { i: 'modules', x: 0, y: 13, w: 12, h: 6 },
+    ]
+    const layout = normalizeLayout(OVERVIEW_BOARD, raw, SCROLL)
+    expect(layoutBottom(layout)).toBe(19)
+    expect(layout.find((item) => item.i === 'modules')).toMatchObject({ y: 13, h: 6 })
+  })
+
+  it('still caps one widget at a screen tall', () => {
+    const layout = normalizeLayout(OVERVIEW_BOARD, [{ i: 'notepad', x: 0, y: 0, w: 12, h: 30 }], SCROLL)
+    expect(layout[0].h).toBe(DASHBOARD_ROWS)
+  })
+
+  it('squeezes the layout back onto one screen when it stops scrolling', () => {
+    const tall: LayoutItem<WidgetId>[] = [
+      { i: 'calendar', type: 'calendar', x: 0, y: 0, w: 12, h: 10 },
+      { i: 'notepad', type: 'notepad', x: 0, y: 10, w: 12, h: 10 },
+    ]
+    const fitted = fitToBoard(OVERVIEW_BOARD, tall)
+    expect(layoutBottom(fitted)).toBeLessThanOrEqual(DASHBOARD_ROWS)
+    expect(fitted.map((item) => item.i)).toEqual(['calendar', 'notepad'])
+  })
+
+  it('allows swaps and resizes that run past the first screen', () => {
+    const layout: Tile[] = [
+      { i: 'a', x: 0, y: 0, w: 6, h: DASHBOARD_ROWS },
+      { i: 'b', x: 6, y: 0, w: 6, h: 7 },
+      { i: 'c', x: 6, y: 7, w: 6, h: 7 },
+    ]
+    expect(swapTiles(layout, 'a', 'b')).toBeNull()
+    expect(layoutBottom(swapTiles(layout, 'a', 'b', SCROLL)!)).toBe(DASHBOARD_ROWS + 7)
+
+    const widgets = { a: sized(4, 4), b: sized(2, 3) }
+    const stacked: Tile[] = [
+      { i: 'a', x: 0, y: 0, w: 4, h: 7 },
+      { i: 'b', x: 0, y: 7, w: 4, h: 7 },
+    ]
+    // On a fixed board growing a pushes nothing and squeezes b; scrolling, b is pushed down whole.
+    expect(resizeTile(widgets, stacked, 'a', { x: 0, y: 0, w: 4, h: 10 }, SCROLL)).toEqual([
+      { i: 'a', x: 0, y: 0, w: 4, h: 10 },
+      { i: 'b', x: 0, y: 10, w: 4, h: 7 },
+    ])
+  })
+
+  it('maps points below the first screen to their rows', () => {
+    const rowHeight = 40
+    const y = DASHBOARD_MARGIN + 20 * (rowHeight + DASHBOARD_MARGIN) + 1
+    expect(cellAt(10, y, 1200, rowHeight).row).toBe(DASHBOARD_ROWS - 1)
+    expect(cellAt(10, y, 1200, rowHeight, SCROLL).row).toBe(20)
+  })
+
+  it(`stops offering widgets at ${MAX_WIDGETS}, the most the backend saves`, () => {
+    const many: LayoutItem<WidgetId>[] = Array.from({ length: MAX_WIDGETS }, (_, n) => ({
+      i: `pinned-${n}`,
+      type: 'pinned',
+      x: 0,
+      y: n * 2,
+      w: 2,
+      h: 2,
+    }))
+    expect(addableWidgets(OVERVIEW_BOARD, many)).toEqual([])
+    expect(canAddWidget(OVERVIEW_BOARD, many, 'pinned', SCROLL)).toBe(false)
+    expect(addWidget(OVERVIEW_BOARD, many, 'pinned', SCROLL)).toBe(many)
   })
 })

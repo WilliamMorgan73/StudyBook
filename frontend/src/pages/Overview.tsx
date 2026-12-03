@@ -50,9 +50,14 @@ export function Overview() {
   const years = useYears()
   const calendar = useOverviewCalendar()
 
-  const editor = useLayoutEditor(OVERVIEW_BOARD, appSettings.data?.dashboard_layout ?? null, async (layout) => {
-    await saveAppSettings({ dashboard_layout: layout })
-  })
+  const editor = useLayoutEditor(
+    OVERVIEW_BOARD,
+    appSettings.data?.dashboard_layout ?? null,
+    appSettings.data?.dashboard_scroll ?? null,
+    async ({ layout, scroll }) => {
+      await saveAppSettings({ dashboard_layout: layout, dashboard_scroll: scroll ?? OVERVIEW_BOARD.defaultScroll })
+    },
+  )
   const { layout, editing } = editor
 
   const thisYear = currentYear(years.data, appSettings.data)
@@ -154,6 +159,7 @@ export function Overview() {
             <DashboardGrid
               widgets={WIDGETS}
               layout={layout}
+              scroll={editor.scroll}
               editing={editing}
               onLayoutChange={editor.setDraft}
               renderWidget={renderWidget}

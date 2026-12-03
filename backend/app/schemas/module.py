@@ -5,7 +5,7 @@ from pydantic import ConfigDict, Field, field_validator
 
 from app.schemas.assignment import AssignmentRead
 from app.schemas.base import ApiModel
-from app.schemas.dashboard_layout import DashboardLayout
+from app.schemas.dashboard_layout import MAX_WIDGETS, DashboardLayout
 from app.schemas.flashcard import FlashcardRead
 from app.schemas.lecture import LectureRead
 from app.schemas.submodule import SubmoduleRead
@@ -48,7 +48,9 @@ class ModuleUpdate(ApiModel):
     term: str | None = None
     credits: int | None = None
     # A list sets the module page's layout; null resets it to the default; omit to leave it unchanged.
-    dashboard_layout: DashboardLayout | None = Field(default=None, max_length=32)
+    dashboard_layout: DashboardLayout | None = Field(default=None, max_length=MAX_WIDGETS)
+    # A bool sets whether the module page's board scrolls; null resets it to the default; omit to leave it.
+    dashboard_scroll: bool | None = None
     # Like dashboard_layout: a value sets it, null clears it, omit to leave it unchanged.
     notes: str | None = None
     banner: ModuleBanner | None = None
@@ -102,6 +104,8 @@ class ModuleDetail(ModuleSummary):
     related_modules: list[ModuleRead] = []
     # Null: the frontend's default module layout.
     dashboard_layout: DashboardLayout | None = None
+    # Null: follows the app settings' `default_module_scroll`.
+    dashboard_scroll: bool | None = None
     notes: str | None = None
     # Null: the frontend's default banner.
     banner: ModuleBanner | None = None

@@ -21,6 +21,8 @@ def update_settings(payload: AppSettingsUpdate, db: Session = Depends(get_db)) -
     not_nullable = (
         "current_year_id",
         "ai_model",
+        "dashboard_scroll",
+        "default_module_scroll",
         "setup_completed",
         "auto_backup_enabled",
         "auto_backup_interval_days",

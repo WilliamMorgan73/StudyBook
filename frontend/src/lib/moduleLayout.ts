@@ -1,7 +1,15 @@
 // The module page's board: its widget registry and default layout, saved per module as
 // `modules.dashboard_layout` (null = MODULE_DEFAULT_LAYOUT). See `lib/dashboardLayout.ts`.
 
-import { CLOCK_WIDGET, NOW_PLAYING_WIDGET, normalizeLayout, type Board, type LayoutItem, type WidgetInfo } from '@/lib/dashboardLayout'
+import {
+  boardRows,
+  CLOCK_WIDGET,
+  NOW_PLAYING_WIDGET,
+  normalizeLayout,
+  type Board,
+  type LayoutItem,
+  type WidgetInfo,
+} from '@/lib/dashboardLayout'
 import { DAY_LIST_CONFIG, DAY_LIST_DEFAULT } from '@/lib/dayList'
 import { TIMELINE_CONFIG } from '@/lib/timeline'
 
@@ -136,15 +144,24 @@ export const MODULE_DEFAULT_LAYOUT: LayoutItem<ModuleWidgetId>[] = [
   { i: 'flashcards', type: 'flashcards', x: 8, y: 5, w: 4, h: 9 },
 ]
 
-export const MODULE_BOARD: Board<ModuleWidgetId> = { widgets: MODULE_WIDGETS, defaultLayout: MODULE_DEFAULT_LAYOUT }
+export const MODULE_BOARD: Board<ModuleWidgetId> = {
+  widgets: MODULE_WIDGETS,
+  defaultLayout: MODULE_DEFAULT_LAYOUT,
+  defaultScroll: false,
+}
 
 /**
- * The module board with the user's default layout (AppSettings.default_module_layout) as the one
- * uncustomised modules show and Reset returns to. Null or unusable: the built-in default.
+ * The module board with the user's default module page (AppSettings.default_module_layout and
+ * default_module_scroll) as the one uncustomised modules show and Reset returns to. A null or
+ * unusable layout is the built-in default.
  */
-export function moduleBoard(userDefault: unknown): Board<ModuleWidgetId> {
-  if (userDefault == null) return MODULE_BOARD
-  return { widgets: MODULE_WIDGETS, defaultLayout: normalizeLayout(MODULE_BOARD, userDefault) }
+export function moduleBoard(userDefault: unknown, defaultScroll = false): Board<ModuleWidgetId> {
+  if (userDefault == null) return defaultScroll ? { ...MODULE_BOARD, defaultScroll } : MODULE_BOARD
+  return {
+    widgets: MODULE_WIDGETS,
+    defaultLayout: normalizeLayout(MODULE_BOARD, userDefault, boardRows(defaultScroll)),
+    defaultScroll,
+  }
 }
 
 /** Starting points offered by the setup page, all within the 12 × 14 board. */

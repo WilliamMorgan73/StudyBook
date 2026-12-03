@@ -133,6 +133,9 @@ LATER_COLUMNS = {
     ("modules", "year_id"),  # a1f4c7e9d3b5
     ("app_settings", "current_year_id"),  # a1f4c7e9d3b5
     ("modules", "flashcards_paused"),  # b7d2e4f6a8c1
+    ("modules", "dashboard_scroll"),  # 4dc83d475574
+    ("app_settings", "dashboard_scroll"),  # 4dc83d475574
+    ("app_settings", "default_module_scroll"),  # 4dc83d475574
 }
 
 

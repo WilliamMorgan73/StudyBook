@@ -19,6 +19,9 @@ class Module(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # The module page's widget layout; null means the frontend default.
     dashboard_layout: Mapped[list | None] = mapped_column(JSON)
+    # Whether the module page's board grows downwards and scrolls; null follows
+    # `app_settings.default_module_scroll`.
+    dashboard_scroll: Mapped[bool | None]
     # The module page's notepad.
     notes: Mapped[str | None] = mapped_column(Text)
     # The module page banner's stats and look; null means the frontend default.

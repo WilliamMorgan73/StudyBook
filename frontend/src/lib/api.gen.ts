@@ -1289,8 +1289,18 @@ export interface components {
             current_year_id: number | null;
             /** Dashboard Layout */
             dashboard_layout: components["schemas"]["DashboardLayoutItem-Output"][] | null;
+            /**
+             * Dashboard Scroll
+             * @default false
+             */
+            dashboard_scroll: boolean;
             /** Default Module Layout */
             default_module_layout: components["schemas"]["DashboardLayoutItem-Output"][] | null;
+            /**
+             * Default Module Scroll
+             * @default false
+             */
+            default_module_scroll: boolean;
             /**
              * Has Anthropic Api Key
              * @default false
@@ -1366,8 +1376,12 @@ export interface components {
             current_year_id?: number | null;
             /** Dashboard Layout */
             dashboard_layout?: components["schemas"]["DashboardLayoutItem-Input"][] | null;
+            /** Dashboard Scroll */
+            dashboard_scroll?: boolean | null;
             /** Default Module Layout */
             default_module_layout?: components["schemas"]["DashboardLayoutItem-Input"][] | null;
+            /** Default Module Scroll */
+            default_module_scroll?: boolean | null;
             /** Gemini Api Key */
             gemini_api_key?: string | null;
             /** Keybind Bold */
@@ -2134,6 +2148,8 @@ export interface components {
             current_grade: number | null;
             /** Dashboard Layout */
             dashboard_layout: components["schemas"]["DashboardLayoutItem-Output"][] | null;
+            /** Dashboard Scroll */
+            dashboard_scroll: boolean | null;
             /**
              * Flashcards
              * @default []
@@ -2261,6 +2277,8 @@ export interface components {
             credits?: number | null;
             /** Dashboard Layout */
             dashboard_layout?: components["schemas"]["DashboardLayoutItem-Input"][] | null;
+            /** Dashboard Scroll */
+            dashboard_scroll?: boolean | null;
             /** Flashcards Paused */
             flashcards_paused?: boolean | null;
             /** Name */
