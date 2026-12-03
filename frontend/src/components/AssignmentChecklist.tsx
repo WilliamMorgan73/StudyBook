@@ -1,22 +1,15 @@
-import { ChevronRight, Plus, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { Plus, X } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useMemo, useState, type FormEvent } from 'react'
 
 import { Checkbox } from '@/components/ui/checkbox'
 import { createTodo, deleteTodo, updateTodo, type Todo } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-const COLLAPSED_KEY = 'studybook.checklist.collapsed'
-
-function readCollapsed() {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
-/** An Assignment's steps as one bordered box: progress along the top, collapsible/scrollable rows, then an add-step field. */
+/**
+ * An Assignment's steps, as the body of the assignment page's Checklist widget: progress along the
+ * top, the steps (scrolling within the widget), then an add-step field.
+ */
 export function AssignmentChecklist({
   assignmentId,
   todos,
@@ -29,19 +22,8 @@ export function AssignmentChecklist({
   color?: string
   onChanged: () => void
 }) {
-  const [collapsed, setCollapsed] = useState(readCollapsed)
   const [text, setText] = useState('')
   const [submitting, setSubmitting] = useState(false)
-
-  function toggle() {
-    const next = !collapsed
-    setCollapsed(next)
-    try {
-      localStorage.setItem(COLLAPSED_KEY, String(next))
-    } catch {
-      // Storage unavailable: toggle still works for this visit.
-    }
-  }
 
   const done = todos.filter((t) => t.done).length
 
@@ -66,31 +48,11 @@ export function AssignmentChecklist({
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border bg-card">
-      <div className="px-4 pt-3 pb-2">
-        <div className="flex items-center justify-between gap-3">
-          {todos.length > 0 ? (
-            <button
-              type="button"
-              onClick={toggle}
-              aria-expanded={!collapsed}
-              className="flex items-center gap-1.5 font-medium hover:text-foreground"
-            >
-              <ChevronRight className={cn('size-4 text-muted-foreground transition-transform', !collapsed && 'rotate-90')} />
-              Checklist
-            </button>
-          ) : (
-            <h2 className="font-medium">Checklist</h2>
-          )}
-          {todos.length > 0 && (
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {done} of {todos.length} done
-            </span>
-          )}
-        </div>
-        {todos.length > 0 && (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {todos.length > 0 && (
+        <div className="flex shrink-0 items-center gap-3 pb-2">
           <div
-            className="mt-2 h-1 overflow-hidden rounded-full bg-muted"
+            className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-label="Checklist progress"
             aria-valuemin={0}
@@ -105,62 +67,61 @@ export function AssignmentChecklist({
               transition={{ duration: 0.25, ease: 'easeOut' }}
             />
           </div>
-        )}
-      </div>
+          <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+            {done} of {todos.length} done
+          </span>
+        </div>
+      )}
 
-      <AnimatePresence initial={false}>
-        {todos.length > 0 && !collapsed && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
-            style={{ overflow: 'hidden' }}
-          >
-            <ul className="max-h-44 divide-y overflow-y-auto overflow-x-hidden overscroll-contain pr-1">
-              {sortedTodos.map((todo) => (
-                <motion.li
-                  key={todo.id}
-                  layout="position"
-                  transition={{ duration: 0.2 }}
-                  className="group flex items-center gap-3 px-4 py-1.5 hover:bg-muted/40"
-                >
-                  <Checkbox
-                    id={`todo-${todo.id}`}
-                    checked={todo.done}
-                    onCheckedChange={async (checked) => {
-                      await updateTodo(assignmentId, todo.id, { done: checked === true })
-                      onChanged()
-                    }}
-                  />
-                  <label
-                    htmlFor={`todo-${todo.id}`}
-                    className={cn(
-                      'min-w-0 flex-1 cursor-pointer break-words text-sm transition-colors',
-                      todo.done && 'text-muted-foreground line-through',
-                    )}
-                  >
-                    {todo.text}
-                  </label>
-                  <button
-                    type="button"
-                    aria-label={`Delete "${todo.text}"`}
-                    className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    onClick={async () => {
-                      await deleteTodo(assignmentId, todo.id)
-                      onChanged()
-                    }}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </motion.li>
-              ))}
-            </ul>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {todos.length > 0 && (
+        <ul className="-mx-(--card-spacing) min-h-0 flex-1 divide-y overflow-x-hidden overflow-y-auto overscroll-contain">
+          {sortedTodos.map((todo) => (
+            <motion.li
+              key={todo.id}
+              layout="position"
+              transition={{ duration: 0.2 }}
+              className="group flex items-center gap-3 px-(--card-spacing) py-1.5 hover:bg-muted/40"
+            >
+              <Checkbox
+                id={`todo-${todo.id}`}
+                checked={todo.done}
+                onCheckedChange={async (checked) => {
+                  await updateTodo(assignmentId, todo.id, { done: checked === true })
+                  onChanged()
+                }}
+              />
+              <label
+                htmlFor={`todo-${todo.id}`}
+                className={cn(
+                  'min-w-0 flex-1 cursor-pointer break-words text-sm transition-colors',
+                  todo.done && 'text-muted-foreground line-through',
+                )}
+              >
+                {todo.text}
+              </label>
+              <button
+                type="button"
+                aria-label={`Delete "${todo.text}"`}
+                className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                onClick={async () => {
+                  await deleteTodo(assignmentId, todo.id)
+                  onChanged()
+                }}
+              >
+                <X className="size-3.5" />
+              </button>
+            </motion.li>
+          ))}
+        </ul>
+      )}
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-3 border-t px-4 py-2 focus-within:bg-muted/40">
+      <form
+        onSubmit={handleSubmit}
+        className={cn(
+          '-mx-(--card-spacing) flex shrink-0 items-center gap-3 px-(--card-spacing) py-2 focus-within:bg-muted/40',
+          todos.length > 0 && '-mb-(--card-spacing) border-t',
+        )}
+      >
         <Plus className="size-4 shrink-0 text-muted-foreground" />
         <input
           value={text}
@@ -170,7 +131,6 @@ export function AssignmentChecklist({
           className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground"
         />
       </form>
-    </section>
+    </div>
   )
 }
-

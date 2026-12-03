@@ -1463,6 +1463,10 @@ export interface components {
              * @default []
              */
             covered_submodules: components["schemas"]["CoveredSubmodule"][];
+            /** Dashboard Layout */
+            dashboard_layout: components["schemas"]["DashboardLayoutItem-Output"][] | null;
+            /** Dashboard Scroll */
+            dashboard_scroll: boolean | null;
             /** Description */
             description: string | null;
             /** Due At */
@@ -1507,6 +1511,10 @@ export interface components {
         AssignmentUpdate: {
             /** Covered Submodule Ids */
             covered_submodule_ids?: number[] | null;
+            /** Dashboard Layout */
+            dashboard_layout?: components["schemas"]["DashboardLayoutItem-Input"][] | null;
+            /** Dashboard Scroll */
+            dashboard_scroll?: boolean | null;
             /** Description */
             description?: string | null;
             /** Due At */

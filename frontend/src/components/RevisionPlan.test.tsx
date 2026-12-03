@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -25,6 +25,8 @@ const exam: Assignment = {
   attachments: [],
   todos: [],
   covered_submodules: [{ id: 101, title: 'Sorting' }],
+  dashboard_layout: null,
+  dashboard_scroll: null,
 }
 
 const mockSessions: RevisionSession[] = [
@@ -71,7 +73,6 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 
 describe('RevisionPlan', () => {
   beforeEach(() => {
-    localStorage.clear()
     vi.clearAllMocks()
   })
 
@@ -79,7 +80,7 @@ describe('RevisionPlan', () => {
     cleanup()
   })
 
-  it('renders sessions and collapsible header with progress', async () => {
+  it('renders sessions with progress and plan actions', async () => {
     renderWithQuery(
       <MemoryRouter>
         <RevisionPlan exam={exam} />
@@ -95,21 +96,8 @@ describe('RevisionPlan', () => {
     // Replan nudge is rendered
     expect(screen.getByText(/Sorting got weaker/)).not.toBeNull()
 
-    // Collapse toggle button exists and shows sessions when expanded
-    const toggle = screen.getByRole('button', { name: /Revision plan/i })
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    // Sessions are listed
     expect(screen.getAllByText('Sorting').length).toBeGreaterThan(0)
-
-    // Click to collapse
-    fireEvent.click(toggle)
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(localStorage.getItem('studybook.revisionPlan.collapsed')).toBe('true')
-
-    // Header actions, progress bar, and replan nudge remain visible when collapsed
-    expect(screen.getByText('1 of 2 done')).not.toBeNull()
-    expect(screen.getByRole('progressbar', { name: 'Revision plan progress' })).not.toBeNull()
-    expect(screen.getByText(/Sorting got weaker/)).not.toBeNull()
-    expect(screen.getByRole('button', { name: /Clear plan/i })).not.toBeNull()
   })
 
   it('sorts incomplete sessions to top and completed sessions to bottom', async () => {

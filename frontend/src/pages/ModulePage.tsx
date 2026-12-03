@@ -3,8 +3,7 @@ import { motion } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { DashboardGrid } from '@/components/dashboard/DashboardGrid'
-import { DashboardWidget } from '@/components/dashboard/DashboardWidget'
+import { Board } from '@/components/dashboard/Board'
 import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
 import { ModuleContext, type ModuleData } from '@/components/dashboard/moduleContext'
 import { MODULE_WIDGET_CONTENT } from '@/components/dashboard/moduleWidgetContent'
@@ -30,8 +29,8 @@ import {
   updateRevisionSession,
   type RevisionSession,
 } from '@/lib/api'
-import { sameLayout, type LayoutItem } from '@/lib/dashboardLayout'
-import { MODULE_DEFAULT_LAYOUT, MODULE_WIDGETS, moduleBoard, type ModuleWidgetId } from '@/lib/moduleLayout'
+import { sameLayout } from '@/lib/dashboardLayout'
+import { MODULE_DEFAULT_LAYOUT, moduleBoard } from '@/lib/moduleLayout'
 import { normalizeBanner } from '@/lib/moduleBanner'
 import { enter } from '@/lib/motion'
 import { queryKeys, saveAppSettings, useApiQuery, useAppSettings, useYears } from '@/lib/queries'
@@ -171,23 +170,6 @@ function ModuleView({ id }: { id: number }) {
     dayAgendaPlaced: layout.some((item) => item.type === 'dayAgenda'),
   }
 
-  function renderWidget(item: LayoutItem<ModuleWidgetId>, slot: number) {
-    const { body, action, scroll, settings } = MODULE_WIDGET_CONTENT[item.type]
-    return (
-      <DashboardWidget
-        title={item.type === 'dayAgenda' ? selectedDayLabel(selectedDay) : MODULE_WIDGETS[item.type].title}
-        slot={slot + 1}
-        editing={editing}
-        onRemove={() => editor.remove(item.i)}
-        action={action}
-        scroll={scroll}
-        settings={settings}
-      >
-        {body}
-      </DashboardWidget>
-    )
-  }
-
   return (
     <motion.div className="flex h-full flex-col overflow-hidden" {...enter}>
       <PageHeader
@@ -237,19 +219,13 @@ function ModuleView({ id }: { id: number }) {
 
       <div className="min-h-0 flex-1 px-6 py-4">
         <ModuleContext value={data}>
-          {editing && layout.length === 0 && (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              This page is empty. Use <span className="font-medium text-foreground">Add widget</span> to put something
-              on it.
-            </p>
-          )}
-          <DashboardGrid
-            widgets={MODULE_WIDGETS}
-            layout={layout}
-            scroll={editor.scroll}
-            editing={editing}
-            onLayoutChange={editor.setDraft}
-            renderWidget={renderWidget}
+          <Board
+            editor={editor}
+            content={MODULE_WIDGET_CONTENT}
+            emptyMessage="This page is empty."
+            titleOf={(type) => (type === 'dayAgenda' ? selectedDayLabel(selectedDay) : undefined)}
+            // After the banner.
+            slotOffset={1}
           />
         </ModuleContext>
       </div>

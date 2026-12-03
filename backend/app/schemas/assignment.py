@@ -5,6 +5,7 @@ from pydantic import ConfigDict, Field
 from app.models.enums import AssignmentKind, AssignmentStatus
 from app.schemas.attachment import AttachmentRead
 from app.schemas.base import ApiModel
+from app.schemas.dashboard_layout import MAX_WIDGETS, DashboardLayout
 from app.schemas.todo import TodoRead
 
 
@@ -48,6 +49,10 @@ class AssignmentUpdate(ApiModel):
     duration_minutes: int | None = Field(default=None, gt=0)
     location: str | None = None
     covered_submodule_ids: list[int] | None = None
+    # A list sets the assignment page's layout; null resets it to the default; omit to leave it unchanged.
+    dashboard_layout: DashboardLayout | None = Field(default=None, max_length=MAX_WIDGETS)
+    # A bool sets whether that board scrolls; null resets it to the default; omit to leave it.
+    dashboard_scroll: bool | None = None
 
 
 class AssignmentRead(AssignmentBase):
@@ -58,3 +63,7 @@ class AssignmentRead(AssignmentBase):
     attachments: list[AttachmentRead] = []
     todos: list[TodoRead] = []
     covered_submodules: list[CoveredSubmodule] = []
+    # Null: the frontend's default layout for the assignment's kind.
+    dashboard_layout: DashboardLayout | None = None
+    # Null: the default (a board that fits the screen).
+    dashboard_scroll: bool | None = None
