@@ -1,5 +1,5 @@
-"""Assignment page layout on the assignment endpoints (#63), against a throwaway in-memory SQLite
-database (never the dev database)."""
+"""Assignment page layout (#63) and word limit (#176) on the assignment endpoints, against a throwaway
+in-memory SQLite database (never the dev database)."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -92,3 +92,12 @@ def test_null_resets_layout(client: TestClient, assignment_id: int) -> None:
 def test_rejects_overflowing_item(client: TestClient, assignment_id: int) -> None:
     layout = [{"i": "notes", "x": 6, "y": 0, "w": 8, "h": 4}]
     assert client.patch(f"/assignments/{assignment_id}", json={"dashboard_layout": layout}).status_code == 422
+
+
+def test_word_limit_sets_clears_and_rejects_non_positive(client: TestClient, assignment_id: int) -> None:
+    assert client.get(f"/assignments/{assignment_id}").json()["word_limit"] is None
+    assert client.patch(f"/assignments/{assignment_id}", json={"word_limit": 2500}).json()["word_limit"] == 2500
+    client.patch(f"/assignments/{assignment_id}", json={"notes_markdown": "Draft"})
+    assert client.get(f"/assignments/{assignment_id}").json()["word_limit"] == 2500
+    assert client.patch(f"/assignments/{assignment_id}", json={"word_limit": 0}).status_code == 422
+    assert client.patch(f"/assignments/{assignment_id}", json={"word_limit": None}).json()["word_limit"] is None

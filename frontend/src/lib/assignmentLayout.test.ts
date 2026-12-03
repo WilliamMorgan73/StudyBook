@@ -35,4 +35,9 @@ describe('assignment boards', () => {
       expect(addableWidgets(assignmentBoard(kind), [])).toEqual(expect.arrayContaining(['clock', 'nowPlaying']))
     }
   })
+
+  it('only offer the word count on coursework', () => {
+    expect(addableWidgets(assignmentBoard('coursework'), [])).toContain('wordCount')
+    expect(addableWidgets(assignmentBoard('exam'), [])).not.toContain('wordCount')
+  })
 })

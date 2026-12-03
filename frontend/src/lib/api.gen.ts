@@ -1436,6 +1436,8 @@ export interface components {
             title: string;
             /** Weight Percent */
             weight_percent: number;
+            /** Word Limit */
+            word_limit?: number | null;
         };
         /**
          * AssignmentKind
@@ -1503,6 +1505,8 @@ export interface components {
             todos: components["schemas"]["TodoRead"][];
             /** Weight Percent */
             weight_percent: number;
+            /** Word Limit */
+            word_limit: number | null;
         };
         /**
          * AssignmentStatus
@@ -1537,6 +1541,8 @@ export interface components {
             title?: string | null;
             /** Weight Percent */
             weight_percent?: number | null;
+            /** Word Limit */
+            word_limit?: number | null;
         };
         /** AttachmentExtractedText */
         AttachmentExtractedText: {

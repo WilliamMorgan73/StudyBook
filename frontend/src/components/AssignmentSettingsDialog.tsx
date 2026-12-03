@@ -47,6 +47,7 @@ export function AssignmentSettingsDialog({
   const [dueAt, setDueAt] = useState(assignment.due_at ? toLocalInput(assignment.due_at) : '')
   const [weight, setWeight] = useState(String(assignment.weight_percent))
   const [description, setDescription] = useState(assignment.description ?? '')
+  const [wordLimit, setWordLimit] = useState(assignment.word_limit === null ? '' : String(assignment.word_limit))
   const [exam, setExam] = useState(() =>
     examFormState(assignment.kind, assignment.duration_minutes, assignment.location),
   )
@@ -61,6 +62,7 @@ export function AssignmentSettingsDialog({
       setDueAt(assignment.due_at ? toLocalInput(assignment.due_at) : '')
       setWeight(String(assignment.weight_percent))
       setDescription(assignment.description ?? '')
+      setWordLimit(assignment.word_limit === null ? '' : String(assignment.word_limit))
       setExam(examFormState(assignment.kind, assignment.duration_minutes, assignment.location))
       setCovered(coveredIds ? coveredIds.split(',').map(Number) : [])
       setError(null)
@@ -71,6 +73,7 @@ export function AssignmentSettingsDialog({
     assignment.due_at,
     assignment.weight_percent,
     assignment.description,
+    assignment.word_limit,
     assignment.kind,
     assignment.duration_minutes,
     assignment.location,
@@ -100,6 +103,11 @@ export function AssignmentSettingsDialog({
       setError(examFields.error)
       return
     }
+    const wordLimitValue = wordLimit.trim() === '' ? null : Number(wordLimit)
+    if (!exam.isExam && wordLimitValue !== null && !(Number.isInteger(wordLimitValue) && wordLimitValue > 0)) {
+      setError('The word limit must be a whole number of words, or empty for none.')
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -109,6 +117,8 @@ export function AssignmentSettingsDialog({
         weight_percent: weightValue,
         description: description.trim() || null,
         ...examFields,
+        // Exams have no word limit; one set while it was coursework is kept, unshown.
+        ...(exam.isExam ? {} : { word_limit: wordLimitValue }),
         covered_submodule_ids: covered,
       })
       onOpenChange(false)
@@ -160,6 +170,23 @@ export function AssignmentSettingsDialog({
               />
             </div>
           </div>
+
+          {!exam.isExam && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="assignment-word-limit">Word limit</Label>
+                <Input
+                  id="assignment-word-limit"
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="None"
+                  value={wordLimit}
+                  onChange={(e) => setWordLimit(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
 
           <ExamFields value={exam} onChange={handleExamChange} />
 

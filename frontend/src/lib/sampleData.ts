@@ -137,6 +137,7 @@ export function buildSampleData(now: Date, accent: string): SampleData {
     covered_submodules: [topic(0), topic(1), topic(2)],
     dashboard_layout: null,
     dashboard_scroll: null,
+    word_limit: null,
   }
   const assignments: Assignment[] = [
     {
@@ -158,6 +159,7 @@ export function buildSampleData(now: Date, accent: string): SampleData {
       covered_submodules: [],
       dashboard_layout: null,
       dashboard_scroll: null,
+      word_limit: null,
     },
     {
       id: 9302,
@@ -204,6 +206,7 @@ export function buildSampleData(now: Date, accent: string): SampleData {
       covered_submodules: [topic(1)],
       dashboard_layout: null,
       dashboard_scroll: null,
+      word_limit: 2500,
     },
     exam,
   ]

@@ -21,6 +21,8 @@ class AssignmentBase(ApiModel):
     kind: AssignmentKind = AssignmentKind.coursework
     duration_minutes: int | None = Field(default=None, gt=0)
     location: str | None = None
+    # Null: no limit.
+    word_limit: int | None = Field(default=None, gt=0)
 
 
 class CoveredSubmodule(ApiModel):
@@ -48,6 +50,8 @@ class AssignmentUpdate(ApiModel):
     kind: AssignmentKind | None = None
     duration_minutes: int | None = Field(default=None, gt=0)
     location: str | None = None
+    # A number sets the word limit; null removes it; omit to leave it unchanged.
+    word_limit: int | None = Field(default=None, gt=0)
     covered_submodule_ids: list[int] | None = None
     # A list sets the assignment page's layout; null resets it to the default; omit to leave it unchanged.
     dashboard_layout: DashboardLayout | None = Field(default=None, max_length=MAX_WIDGETS)

@@ -169,6 +169,8 @@ function AssignmentView({
     },
   )
   const { editing } = editor
+  // The Brief widget shows the description in full, so the header leaves its clamped copy out.
+  const briefPlaced = editor.layout.some((item) => item.type === 'brief')
 
   const overdue =
     assignment.status !== 'graded' && assignment.due_at !== null && new Date(assignment.due_at) < new Date()
@@ -269,7 +271,7 @@ function AssignmentView({
               </span>
               {`, worth ${assignment.weight_percent}% of the grade`}
             </p>
-            {assignment.description && (
+            {assignment.description && !briefPlaced && (
               // Clamped so a long brief can't push the notes down; the full text is on hover.
               <p
                 className="mt-2 line-clamp-2 max-w-prose text-sm text-pretty text-foreground/80"

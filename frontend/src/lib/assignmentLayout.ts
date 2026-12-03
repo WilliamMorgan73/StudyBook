@@ -13,6 +13,9 @@ export type AssignmentWidgetId =
   | 'cardOfTheDay'
   | 'lectures'
   | 'gradeTarget'
+  | 'brief'
+  | 'timeBudget'
+  | 'wordCount'
   | 'files'
   | 'clock'
   | 'nowPlaying'
@@ -75,6 +78,30 @@ export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
     defaultW: 4,
     defaultH: 5,
   },
+  brief: {
+    title: 'Brief',
+    description: 'The brief, or the question you’re answering, in full',
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 5,
+  },
+  timeBudget: {
+    title: 'Time budget',
+    description: 'Time left against work left: steps a day, or revision sessions to go',
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 3,
+  },
+  wordCount: {
+    title: 'Word count',
+    description: 'Words in your notes against the word limit',
+    minW: 3,
+    minH: 3,
+    defaultW: 4,
+    defaultH: 3,
+  },
   files: {
     title: 'Files',
     description: 'The brief, a rubric or slides',
@@ -89,6 +116,19 @@ export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
 
 /** Widgets only exams have: a coursework board neither offers nor shows them. */
 const EXAM_ONLY: AssignmentWidgetId[] = ['revisionPlan']
+/** And the other way round: exams have no word limit. */
+const COURSEWORK_ONLY: AssignmentWidgetId[] = ['wordCount']
+
+/**
+ * The registry without `leftOut`. Leaving widgets out of a board's registry is what keeps them off
+ * it: `normalizeLayout` drops them from a layout saved while the assignment was the other kind, and
+ * "Add widget" doesn't offer them.
+ */
+function widgetsWithout(leftOut: AssignmentWidgetId[]): Record<AssignmentWidgetId, WidgetInfo> {
+  return Object.fromEntries(
+    Object.entries(ASSIGNMENT_WIDGETS).filter(([id]) => !leftOut.includes(id as AssignmentWidgetId)),
+  ) as Record<AssignmentWidgetId, WidgetInfo>
+}
 
 /** The page as it was before it was customisable: notes, with the checklist and files beside them. */
 export const COURSEWORK_DEFAULT_LAYOUT: LayoutItem<AssignmentWidgetId>[] = [
@@ -107,18 +147,13 @@ export const EXAM_DEFAULT_LAYOUT: LayoutItem<AssignmentWidgetId>[] = [
 ]
 
 export const EXAM_BOARD: Board<AssignmentWidgetId> = {
-  widgets: ASSIGNMENT_WIDGETS,
+  widgets: widgetsWithout(COURSEWORK_ONLY),
   defaultLayout: EXAM_DEFAULT_LAYOUT,
   defaultScroll: false,
 }
 
 export const COURSEWORK_BOARD: Board<AssignmentWidgetId> = {
-  // Leaving the exam-only widgets out of the registry is what keeps them off the board:
-  // `normalizeLayout` drops them from a layout saved while the assignment was an exam, and
-  // "Add widget" doesn't offer them.
-  widgets: Object.fromEntries(
-    Object.entries(ASSIGNMENT_WIDGETS).filter(([id]) => !EXAM_ONLY.includes(id as AssignmentWidgetId)),
-  ) as Record<AssignmentWidgetId, WidgetInfo>,
+  widgets: widgetsWithout(EXAM_ONLY),
   defaultLayout: COURSEWORK_DEFAULT_LAYOUT,
   defaultScroll: false,
 }

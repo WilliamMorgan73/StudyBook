@@ -27,6 +27,7 @@ const exam: Assignment = {
   covered_submodules: [{ id: 101, title: 'Sorting' }],
   dashboard_layout: null,
   dashboard_scroll: null,
+  word_limit: null,
 }
 
 const mockSessions: RevisionSession[] = [

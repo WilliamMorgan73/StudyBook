@@ -1,4 +1,4 @@
-import { Code2, ListChecks, SquarePlus } from 'lucide-react'
+import { CalendarPlus, Code2, ListChecks, Settings as SettingsIcon, SquarePlus } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 
 import { AssignmentChecklist } from '@/components/AssignmentChecklist'
@@ -8,16 +8,23 @@ import { LectureRow } from '@/components/dashboard/ModuleWidgets'
 import { FlashcardBrowser } from '@/components/flashcards/FlashcardBrowser'
 import { TopicCardList } from '@/components/flashcards/TopicCardList'
 import { MarkdownEditor } from '@/components/MarkdownEditor'
+import { PlanRevisionDialog } from '@/components/PlanRevisionDialog'
+import { NotepadArea } from '@/components/QuickNotepad'
 import { RevisionPlan } from '@/components/RevisionPlan'
 import { StudySession } from '@/components/StudySession'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { uploadAssignmentAttachment, type Assignment } from '@/lib/api'
+import { listRevisionSessions, updateAssignment, uploadAssignmentAttachment, type Assignment } from '@/lib/api'
 import { cardsByTopic, isDue } from '@/lib/flashcards'
 import { assignmentScore, outlookText, targetOutlook } from '@/lib/grades'
 import { useModuleGradeTarget } from '@/lib/moduleGradeTarget'
+import { queryKeys, useApiQuery, withSample } from '@/lib/queries'
+import { useSampleData } from '@/lib/sampleData'
+import { sessionBudget, stepBudget } from '@/lib/timeBudget'
+import { cn } from '@/lib/utils'
+import { countWords, wordLimitState } from '@/lib/wordCount'
 import { DEFAULT_KEYBINDS } from '@/lib/keybinds'
 
 /** The live editor for the assignment's notes. */
@@ -280,6 +287,184 @@ function GradeTargetBody({
         />
         <span className="text-muted-foreground">%</span>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The assignment's description, edited in place and saved on blur. While it's placed, the header
+ * leaves its clamped copy of the description out.
+ */
+export function BriefWidget() {
+  const { assignment, refetch } = useAssignmentData()
+  const sample = useSampleData()
+  return (
+    <NotepadArea
+      value={assignment.description ?? ''}
+      placeholder="Paste the brief, or the question you’re answering…"
+      onSave={async (content) => {
+        if (sample) return
+        await updateAssignment(assignment.id, { description: content.trim() || null })
+        await refetch()
+      }}
+    />
+  )
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`
+}
+
+function formatWhen(iso: string) {
+  return new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+}
+
+/** The Checklist widget's add field, if it's on the board. */
+function focusNewStep() {
+  document.querySelector<HTMLInputElement>('input[aria-label="New step"]')?.focus()
+}
+
+/**
+ * Time left against work left: coursework's unticked steps as a daily pace, an exam's revision
+ * sessions still to do (`lib/timeBudget.ts`).
+ */
+export function TimeBudgetWidget() {
+  const { assignment } = useAssignmentData()
+  return assignment.kind === 'exam' ? <ExamBudget exam={assignment} /> : <CourseworkBudget assignment={assignment} />
+}
+
+function BudgetLines({ headline, detail, children }: { headline: string; detail?: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <p className="text-2xl font-semibold tabular-nums">{headline}</p>
+      {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
+      {children}
+    </div>
+  )
+}
+
+function CourseworkBudget({ assignment }: { assignment: Assignment }) {
+  const [now] = useState(() => new Date())
+  const budget = stepBudget(assignment.due_at, assignment.todos, now)
+  switch (budget.kind) {
+    case 'noDueDate':
+      return <BudgetLines headline="No due date" detail="Set one in Settings to get a daily pace." />
+    case 'passed':
+      return <BudgetLines headline="Due date passed" />
+    case 'noSteps':
+      return (
+        <BudgetLines headline={`${plural(budget.daysLeft, 'day')} left`}>
+          <Button size="sm" variant="outline" onClick={focusNewStep}>
+            <ListChecks /> Break the work into steps to get a daily pace
+          </Button>
+        </BudgetLines>
+      )
+    case 'allDone':
+      return <BudgetLines headline={`${plural(budget.daysLeft, 'day')} left`} detail="Every step is done." />
+    case 'today':
+      return (
+        <BudgetLines
+          headline={`${plural(budget.stepsLeft, 'step')} left today`}
+          detail={`Due in ${plural(budget.hoursLeft, 'hour')}.`}
+        />
+      )
+    case 'pace':
+      return (
+        <BudgetLines
+          headline={`≈ ${plural(budget.perDay, 'step')} a day`}
+          detail={`${plural(budget.stepsLeft, 'step')} left over ${plural(budget.daysLeft, 'day')}.`}
+        />
+      )
+  }
+}
+
+function ExamBudget({ exam }: { exam: Assignment }) {
+  const { refetch } = useAssignmentData()
+  const sample = useSampleData()
+  const [now] = useState(() => new Date())
+  const [planOpen, setPlanOpen] = useState(false)
+  const sessions = useApiQuery(withSample(sample, queryKeys.revisionSessions({ assignmentId: exam.id })), () =>
+    sample
+      ? Promise.resolve(sample.revisionSessions.filter((s) => s.assignment_id === exam.id))
+      : listRevisionSessions({ assignmentId: exam.id }),
+  )
+  if (!sessions.data) return <Skeleton className="h-16 w-full" />
+  const budget = sessionBudget(exam.due_at, sessions.data, now)
+  switch (budget.kind) {
+    case 'noDueDate':
+      return <BudgetLines headline="No exam date" detail="Set one in Settings to plan revision." />
+    case 'passed':
+      return <BudgetLines headline="Exam started" />
+    case 'noPlan':
+      return (
+        <BudgetLines headline={`${plural(budget.daysLeft, 'day')} left`} detail="No revision planned yet.">
+          <Button size="sm" onClick={() => setPlanOpen(true)}>
+            <CalendarPlus /> Plan revision
+          </Button>
+          {exam.due_at && (
+            <PlanRevisionDialog
+              exam={{ ...exam, due_at: exam.due_at }}
+              open={planOpen}
+              onOpenChange={setPlanOpen}
+              onPlanned={() => void Promise.all([sessions.refetch(), refetch()])}
+            />
+          )}
+        </BudgetLines>
+      )
+    case 'sessions':
+      return (
+        <BudgetLines
+          headline={`${plural(budget.left, 'session')} left`}
+          detail={
+            `${budget.total - budget.left} of ${budget.total} done, ${plural(budget.daysLeft, 'day')} to go.` +
+            (budget.next ? ` Next: ${formatWhen(budget.next)}.` : '')
+          }
+        />
+      )
+  }
+}
+
+/**
+ * The notes' word count (`lib/wordCount.ts`), live as you type, against the coursework's word limit:
+ * amber in the last 10% before it, red over it.
+ */
+export function WordCountWidget() {
+  const { assignment, notes, openSettings } = useAssignmentData()
+  const count = useMemo(() => countWords(notes.value), [notes.value])
+  const limit = assignment.word_limit
+  if (limit === null) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p className="text-2xl font-semibold tabular-nums">{plural(count, 'word')}</p>
+        <Button size="sm" variant="outline" onClick={openSettings}>
+          <SettingsIcon /> Set a limit in Settings
+        </Button>
+      </div>
+    )
+  }
+  const state = wordLimitState(count, limit)
+  const tone = { fine: 'bg-primary', near: 'bg-amber-500', over: 'bg-destructive' }[state]
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="tabular-nums">
+        <span className={cn('text-2xl font-semibold', state === 'over' && 'text-destructive')}>
+          {count.toLocaleString()}
+        </span>
+        <span className="text-muted-foreground"> / {limit.toLocaleString()} words</span>
+      </p>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label="Words used of the limit"
+        aria-valuemin={0}
+        aria-valuemax={limit}
+        aria-valuenow={count}
+      >
+        <div className={cn('h-full rounded-full transition-[width]', tone)} style={{ width: `${Math.min(100, (count / limit) * 100)}%` }} />
+      </div>
+      <p className={cn('text-sm', state === 'over' ? 'text-destructive' : 'text-muted-foreground')}>
+        {state === 'over' ? `${(count - limit).toLocaleString()} over the limit` : `${(limit - count).toLocaleString()} left`}
+      </p>
     </div>
   )
 }
