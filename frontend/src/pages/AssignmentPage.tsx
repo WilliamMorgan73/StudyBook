@@ -11,6 +11,7 @@ import { ASSIGNMENT_WIDGET_CONTENT } from '@/components/dashboard/assignmentWidg
 import { Board } from '@/components/dashboard/Board'
 import { LayoutEditControls } from '@/components/dashboard/LayoutEditControls'
 import { useLayoutEditor } from '@/components/dashboard/useLayoutEditor'
+import { AssignmentWidgetPreview } from '@/components/dashboard/WidgetPreview'
 import { ErrorState } from '@/components/ErrorState'
 import type { MarkdownEditorHandle } from '@/components/MarkdownEditor'
 import { PageHeader } from '@/components/PageHeader'
@@ -30,6 +31,7 @@ import {
   type ModuleDetail,
 } from '@/lib/api'
 import { assignmentBoard } from '@/lib/assignmentLayout'
+import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 import { examEndsAt } from '@/lib/exam'
 import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
 
@@ -229,7 +231,18 @@ function AssignmentView({
           </Link>
         }
         right={
-          <LayoutEditControls editor={editor} menuLabel={isExam ? 'Add to this exam' : 'Add to this assignment'}>
+          <LayoutEditControls
+            editor={editor}
+            menuLabel={isExam ? 'Add to this exam' : 'Add to this assignment'}
+            renderPreview={(type) => (
+              <AssignmentWidgetPreview
+                type={type}
+                kind={assignment.kind}
+                accent={module?.color ?? MODULE_COLOR_SWATCHES[0]}
+                settings={appSettings}
+              />
+            )}
+          >
             <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}>
               <SettingsIcon /> Settings
             </Button>

@@ -16,7 +16,8 @@ import {
   updateRevisionSession,
   type Assignment,
 } from '@/lib/api'
-import { queryClient, queryKeys, useApiQuery } from '@/lib/queries'
+import { queryClient, queryKeys, useApiQuery, withSample } from '@/lib/queries'
+import { useSampleData } from '@/lib/sampleData'
 import { findUpcomingSessionIndex, formatSessionWhen, replanForm, replanReasons } from '@/lib/revision'
 import { cn } from '@/lib/utils'
 
@@ -63,10 +64,17 @@ export function RevisionSessionFromUrl() {
  * at the next upcoming one; clicking one opens it through `RevisionSessionFromUrl`.
  */
 export function RevisionPlan({ exam, color }: { exam: Assignment; color?: string }) {
-  const sessions = useApiQuery(queryKeys.revisionSessions({ assignmentId: exam.id }), () =>
-    listRevisionSessions({ assignmentId: exam.id }),
+  const sample = useSampleData()
+  const sessions = useApiQuery(withSample(sample, queryKeys.revisionSessions({ assignmentId: exam.id })), () =>
+    sample
+      ? Promise.resolve(sample.revisionSessions.filter((s) => s.assignment_id === exam.id))
+      : listRevisionSessions({ assignmentId: exam.id }),
   )
-  const status = useApiQuery(queryKeys.revisionPlanStatus(exam.id), () => getRevisionPlanStatus(exam.id))
+  const status = useApiQuery(withSample(sample, queryKeys.revisionPlanStatus(exam.id)), () =>
+    sample
+      ? Promise.resolve({ needs_replan: false, missed_session_ids: [], shifted_topics: [], planned_at: null })
+      : getRevisionPlanStatus(exam.id),
+  )
   const [planOpen, setPlanOpen] = useState(false)
   const [replanOpen, setReplanOpen] = useState(false)
   const [, openSession] = useSessionParam()

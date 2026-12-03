@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 
 import { DashboardWidget, type WidgetContent } from '@/components/dashboard/DashboardWidget'
+import { ASSIGNMENT_WIDGET_CONTENT } from '@/components/dashboard/assignmentWidgetContent'
 import { MODULE_WIDGET_CONTENT } from '@/components/dashboard/moduleWidgetContent'
 import { OVERVIEW_WIDGET_CONTENT } from '@/components/dashboard/overviewWidgetContent'
-import { SampleModuleProvider, SampleOverviewProvider } from '@/components/dashboard/SampleBoardProviders'
+import { SampleAssignmentProvider, SampleModuleProvider, SampleOverviewProvider } from '@/components/dashboard/SampleBoardProviders'
 import { WidgetInstanceContext } from '@/components/dashboard/widgetInstance'
-import type { AppSettings } from '@/lib/api'
+import type { AppSettings, AssignmentKind } from '@/lib/api'
+import { ASSIGNMENT_WIDGETS, type AssignmentWidgetId } from '@/lib/assignmentLayout'
 import { fitScale, widgetPixelSize, WIDGETS, type WidgetId, type WidgetInfo } from '@/lib/dashboardLayout'
 import { MODULE_WIDGETS, type ModuleWidgetId } from '@/lib/moduleLayout'
 
@@ -70,5 +72,24 @@ export function ModuleWidgetPreview({ type, accent }: { type: ModuleWidgetId; ac
     <SampleModuleProvider accent={accent} dayAgendaPlaced={false}>
       <ScaledWidget info={MODULE_WIDGETS[type]} content={MODULE_WIDGET_CONTENT[type]} />
     </SampleModuleProvider>
+  )
+}
+
+/** An assignment-page widget's "Add widget" preview, on the sample exam or coursework. */
+export function AssignmentWidgetPreview({
+  type,
+  kind,
+  accent,
+  settings,
+}: {
+  type: AssignmentWidgetId
+  kind: AssignmentKind
+  accent: string
+  settings: AppSettings | null
+}): ReactNode {
+  return (
+    <SampleAssignmentProvider accent={accent} kind={kind} settings={settings}>
+      <ScaledWidget info={ASSIGNMENT_WIDGETS[type]} content={ASSIGNMENT_WIDGET_CONTENT[type]} />
+    </SampleAssignmentProvider>
   )
 }

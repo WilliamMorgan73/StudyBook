@@ -1,9 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { AssignmentContext, type AssignmentData } from '@/components/dashboard/assignmentContext'
 import { ModuleContext, type ModuleData } from '@/components/dashboard/moduleContext'
 import { OverviewContext, type OverviewData } from '@/components/dashboard/overviewContext'
 import { useOverviewCalendar } from '@/components/dashboard/useOverviewCalendar'
-import type { AppSettings } from '@/lib/api'
+import type { MarkdownEditorHandle } from '@/components/MarkdownEditor'
+import type { AppSettings, AssignmentKind } from '@/lib/api'
 import { buildSampleData, SampleDataContext, useSampleData, type SampleData } from '@/lib/sampleData'
 import type { AsyncState } from '@/lib/queries'
 
@@ -101,4 +103,49 @@ function SampleOverviewData({
     moduleColor: (id) => sample.modules.find((m) => m.id === id)?.color ?? 'var(--muted-foreground)',
   }
   return <OverviewContext value={data}>{children}</OverviewContext>
+}
+
+/**
+ * Sample data for an assignment page's widgets: `SampleDataContext` and an `AssignmentContext`
+ * for the sample exam or coursework (whichever `kind` the real page is), so its widgets show that.
+ */
+export function SampleAssignmentProvider({
+  accent,
+  kind,
+  settings,
+  children,
+}: {
+  /** The sample module's colour. */
+  accent: string
+  kind: AssignmentKind
+  settings: AppSettings | null
+  children: ReactNode
+}) {
+  const sample = useSample(accent)
+  const editorRef = useRef<MarkdownEditorHandle>(null)
+  // The exam, or the coursework with a checklist and files.
+  const assignment =
+    sample.module.assignments.find((a) => (kind === 'exam' ? a.kind === 'exam' : a.todos.length > 0)) ??
+    sample.module.assignments[0]
+  const data: AssignmentData = {
+    assignment,
+    module: sample.module,
+    appSettings: settings,
+    refetch: noop,
+    notes: {
+      value: assignment.notes_markdown,
+      onChange: () => {},
+      save: noop,
+      upload: () => new Promise(() => {}),
+      navigateWikilink: noop,
+      sourceMode: false,
+      setSourceMode: () => {},
+    },
+    editorRef,
+  }
+  return (
+    <SampleDataContext value={sample}>
+      <AssignmentContext value={data}>{children}</AssignmentContext>
+    </SampleDataContext>
+  )
 }

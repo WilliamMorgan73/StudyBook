@@ -29,4 +29,10 @@ describe('assignment boards', () => {
     expect(addableWidgets(assignmentBoard('exam'), [])).toContain('revisionPlan')
     expect(addableWidgets(assignmentBoard('coursework'), [])).not.toContain('revisionPlan')
   })
+
+  it('offer the clock and now playing on both kinds', () => {
+    for (const kind of ['exam', 'coursework'] as const) {
+      expect(addableWidgets(assignmentBoard(kind), [])).toEqual(expect.arrayContaining(['clock', 'nowPlaying']))
+    }
+  })
 })

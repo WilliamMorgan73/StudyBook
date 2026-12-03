@@ -1,10 +1,10 @@
 // The assignment page's board (#63): its widget registry and a default layout per kind, saved per
 // assignment as `assignments.dashboard_layout` (null = the kind's default). See `lib/dashboardLayout.ts`.
 
-import type { Board, LayoutItem, WidgetInfo } from '@/lib/dashboardLayout'
+import { CLOCK_WIDGET, NOW_PLAYING_WIDGET, type Board, type LayoutItem, type WidgetInfo } from '@/lib/dashboardLayout'
 import type { AssignmentKind } from '@/lib/api'
 
-export type AssignmentWidgetId = 'notes' | 'checklist' | 'revisionPlan' | 'files'
+export type AssignmentWidgetId = 'notes' | 'checklist' | 'revisionPlan' | 'files' | 'clock' | 'nowPlaying'
 
 export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
   notes: { title: 'Notes', description: 'Plan, outline and draft', minW: 4, minH: 4, defaultW: 8, defaultH: 14 },
@@ -32,6 +32,8 @@ export const ASSIGNMENT_WIDGETS: Record<AssignmentWidgetId, WidgetInfo> = {
     defaultW: 4,
     defaultH: 4,
   },
+  clock: CLOCK_WIDGET,
+  nowPlaying: NOW_PLAYING_WIDGET,
 }
 
 /** Widgets only exams have: a coursework board neither offers nor shows them. */
