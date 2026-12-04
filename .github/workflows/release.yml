@@ -108,7 +108,7 @@ jobs:
           uploadWorkflowArtifacts: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
       # Installs the build it just made and checks the app starts its bundled server (the PyInstaller sidecar)
-      # on a real Windows machine. A failure here leaves the draft unpublished.
+      # on a real Windows machine. The packaged server has the API under /api (the frontend is at /). A failure here leaves the draft unpublished.
       - name: Smoke test the Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -129,11 +129,11 @@ jobs:
           $location = $null
           while ((Get-Date) -lt $deadline -and -not $location) {
             Start-Sleep -Seconds 3
-            try { $location = Invoke-RestMethod "http://127.0.0.1:47613/backup/location" -TimeoutSec 5 } catch {}
+            try { $location = Invoke-RestMethod "http://127.0.0.1:47613/api/backup/location" -TimeoutSec 5 } catch {}
           }
           if (-not $location) {
             Get-Content (Join-Path $dataDir "backend.log") -ErrorAction SilentlyContinue
-            throw "The bundled server didn't answer on 127.0.0.1:47613 within 120 s"
+            throw "The bundled server didn't answer on 127.0.0.1:47613/api within 120 s"
           }
           if ($location.data_dir -notlike "*com.willmorgan.studybook*") { throw "Unexpected data folder: $($location.data_dir)" }
           Write-Host "StudyBook started; its data folder is $($location.data_dir)"

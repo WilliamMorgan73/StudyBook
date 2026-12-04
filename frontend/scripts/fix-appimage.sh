@@ -14,6 +14,8 @@ cd "$work"
 
 # Neither step needs FUSE: the AppImage and appimagetool both unpack themselves.
 "$appimage" --appimage-extract > /dev/null
+# mktemp makes it 0700, and appimagetool refuses an AppDir other users couldn't read.
+chmod 755 squashfs-root
 removed=$(find squashfs-root -name 'libwayland-*.so*' -print -delete)
 if [ -z "$removed" ]; then
   echo "fix-appimage: no bundled libwayland in $(basename "$appimage"); left as is"
