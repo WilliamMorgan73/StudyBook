@@ -28,8 +28,15 @@ const SAVED: SavedBackups = {
   last_automatic_at: null,
   last_error: null,
   backups: [
-    { name: 'auto-20261014-090000.zip', kind: 'automatic', created_at: '2026-10-14T08:00:00', size_bytes: 2_500_000 },
-    { name: 'pre-upgrade-abc.zip', kind: 'pre-upgrade', created_at: '2026-10-01T08:00:00', size_bytes: 900 },
+    {
+      name: 'auto-20261014-090000.zip',
+      kind: 'automatic',
+      created_at: '2026-10-14T08:00:00',
+      size_bytes: 2_500_000,
+      app_version: null,
+    },
+    { name: 'pre-upgrade-abc.zip', kind: 'pre-upgrade', created_at: '2026-10-01T08:00:00', size_bytes: 900, app_version: '1.0.0' },
+    { name: 'pre-upgrade-dev.zip', kind: 'pre-upgrade', created_at: '2026-09-01T08:00:00', size_bytes: 800, app_version: null },
   ],
 }
 
@@ -124,7 +131,8 @@ describe('BackupSettings', () => {
 
     const list = await screen.findByRole('list', { name: 'Saved backups' })
     expect(list.textContent).toContain('Automatic backup · 2.4 MB')
-    expect(list.textContent).toContain('Before an app update · 900 B')
+    expect(list.textContent).toContain('Before updating to 1.0.0 · 900 B')
+    expect(list.textContent).toContain('Before an app update · 800 B')
     fireEvent.click(screen.getAllByRole('button', { name: /^Restore Automatic backup/ })[0])
     expect(screen.getByText('Replace everything with this backup?')).toBeTruthy()
 

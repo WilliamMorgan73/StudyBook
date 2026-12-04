@@ -3,6 +3,9 @@ the models' schema stamped at the Alembic head, an up-to-date one is left alone,
 backed up before it's upgraded."""
 
 import json
+import os
+import shutil
+import time
 import zipfile
 from pathlib import Path
 
@@ -17,6 +20,7 @@ from app.core import migrate
 from app.core.config import Settings, settings
 from app.core.database import Base, create_sqlite_engine
 from app.models import Module
+from app.services import backup as backup_service
 from app.services.backup import current_revision
 
 
@@ -206,3 +210,100 @@ def test_years_migration_puts_every_module_in_year_1_with_the_old_cap_and_loses_
 def _count(engine, table: str) -> int:
     with engine.connect() as connection:
         return connection.execute(text(f"SELECT count(*) FROM {table}")).scalar()
+
+
+# --- upgrading a real v0.1.0 data folder ---------------------------------------------------------------
+
+V010_FIXTURE = Path(__file__).parent / "fixtures" / "v0.1.0"  # scripts/make_v010_fixture.py
+V010_REVISION = "c3d9e5a1b7f2"
+
+
+def test_a_v010_database_upgrades_to_the_head_and_loses_nothing(data_dir, monkeypatch):
+    shutil.copy(V010_FIXTURE / "studybook.db", data_dir / "studybook.db")
+    shutil.copytree(V010_FIXTURE / "uploads", data_dir / "uploads")
+    monkeypatch.setattr(settings, "app_version", "0.9.0")
+    engine = create_sqlite_engine(f"sqlite:///{data_dir / 'studybook.db'}")
+    assert version(engine) == V010_REVISION
+    with engine.connect() as connection:
+        tables = [name for name in inspect(connection).get_table_names() if name != "alembic_version"]
+    counts_before = {table: _count(engine, table) for table in tables}
+
+    migrate.ensure_schema(engine)
+
+    assert version(engine) == current_revision()
+    assert {table: _count(engine, table) for table in tables} == counts_before
+    with engine.connect() as connection:
+        rows = lambda sql: connection.execute(text(sql)).all()
+        assert rows("SELECT content_markdown FROM submodules WHERE id = 1")[0][0].startswith("# Vectors\n\nSee [[Matrices]]")
+        assert rows("SELECT grade_earned, grade_max, status FROM assignments WHERE id = 1") == [(72, 100, "graded")]
+        assert rows("SELECT interval_days, repetitions, due_at FROM flashcards WHERE id = 1") == [
+            (6, 2, "2026-10-18 09:00:00.000000")
+        ]
+        assert rows("SELECT file_path FROM attachments") == [("submodules/1/slides.pdf",)]
+        assert rows("SELECT name, credit_cap FROM years") == [("Year 1", 120)]
+        assert rows("SELECT DISTINCT year_id FROM modules") == [(1,)]
+    assert (data_dir / "uploads" / "submodules" / "1" / "slides.pdf").is_file()
+
+    backup = data_dir / "backups" / f"pre-upgrade-{V010_REVISION}.zip"
+    with zipfile.ZipFile(backup) as zf:
+        manifest = json.loads(zf.read("manifest.json"))
+        assert "uploads/submodules/1/slides.pdf" in zf.namelist()
+    assert manifest["alembic_revision"] == V010_REVISION
+    assert manifest["app_version"] == "0.9.0"
+    assert {table: n for table, n in manifest["counts"].items() if table in counts_before} == {
+        table: n for table, n in counts_before.items() if table in manifest["counts"]
+    }
+
+
+# --- pre-upgrade backups: kept to the newest few, never half-written ------------------------------------
+
+
+def _behind_by_one(engine) -> str:
+    migrate.ensure_schema(engine)
+    previous = ScriptDirectory.from_config(migrate._alembic_config()).get_revision(current_revision()).down_revision
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = :rev"), {"rev": previous})
+    return previous
+
+
+def _old_zip(folder: Path, name: str, age_days: int) -> Path:
+    path = folder / name
+    path.write_bytes(b"old")
+    stamp = time.time() - age_days * 86400
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def test_only_the_newest_pre_upgrade_backups_are_kept(data_dir, monkeypatch):
+    engine = create_sqlite_engine(f"sqlite:///{data_dir / 'studybook.db'}")
+    previous = _behind_by_one(engine)
+    backups = data_dir / "backups"
+    backups.mkdir()
+    old = [_old_zip(backups, f"pre-upgrade-old{i}.zip", age_days=10 - i) for i in range(3)]
+    others = [_old_zip(backups, name, age_days=30) for name in ("auto-20260101-090000.zip", "pre-restore-x.zip", "mine.zip")]
+    monkeypatch.setattr(command, "upgrade", lambda *_args: None)
+
+    migrate.ensure_schema(engine)
+
+    kept = sorted(path.name for path in backups.glob("pre-upgrade-*.zip"))
+    assert kept == sorted([f"pre-upgrade-{previous}.zip", old[1].name, old[2].name])
+    assert migrate.KEEP_PRE_UPGRADE_BACKUPS == 3
+    assert all(path.exists() for path in others)
+
+
+def test_a_failed_pre_upgrade_backup_leaves_no_zip_and_stops_the_upgrade(data_dir, monkeypatch):
+    engine = create_sqlite_engine(f"sqlite:///{data_dir / 'studybook.db'}")
+    previous = _behind_by_one(engine)
+
+    def broken(db, out_path, **kwargs):
+        out_path.write_bytes(b"half a zip")
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(backup_service, "write_backup", broken)
+    monkeypatch.setattr(command, "upgrade", lambda *_args: pytest.fail("upgraded without a backup"))
+
+    with pytest.raises(OSError, match="No space"):
+        migrate.ensure_schema(engine)
+
+    assert list((data_dir / "backups").iterdir()) == []
+    assert version(engine) == previous

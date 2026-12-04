@@ -164,11 +164,25 @@ export function isNotFound(error: unknown): boolean {
  * Typed against the backend's paths (`api.gen.ts`): a wrong path, param or body fails to compile, and
  * each response's type comes from its route. Call through `unwrap`.
  */
+let keepalive = false
+
+/**
+ * While on, requests are sent with `keepalive`, so they finish even if the page is unloading
+ * (`lib/saveOnExit.ts` turns it on while flushing unsaved notes).
+ */
+export function setKeepalive(on: boolean): void {
+  keepalive = on
+}
+
 const api = createClient<paths>({
   // Absolute, as openapi-fetch builds a `Request`, which outside a browser (tests) rejects a relative URL.
   baseUrl: new URL(API_BASE, globalThis.location?.origin ?? 'http://localhost').href,
-  // Looked up on each call, not captured when the client is made, so tests can stub `fetch`.
-  fetch: (request) => globalThis.fetch(request),
+  // Looked up on each call, not captured when the client is made, so tests can stub `fetch`. A keepalive
+  // request is refused for bodies over 64 KB; then it goes as a plain one.
+  fetch: (request) =>
+    keepalive
+      ? globalThis.fetch(request.clone(), { keepalive: true }).catch(() => globalThis.fetch(request))
+      : globalThis.fetch(request),
 })
 
 /**

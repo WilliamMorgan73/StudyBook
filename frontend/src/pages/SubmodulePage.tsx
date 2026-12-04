@@ -42,6 +42,7 @@ import {
   type MaterialPaneState,
 } from '@/lib/materialPane'
 import { deleteWithUndo } from '@/lib/undoToast'
+import { useAutosave } from '@/lib/useAutosave'
 import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 
@@ -139,15 +140,15 @@ function SubmoduleView({
   const id = submodule.id
   const refetch = refetchSubmodule
 
-  const [content, setContent] = useState(submodule.content_markdown)
-  // Mirrors `content` for saveContent: the editor can ask for a save straight after an edit
-  // (onCommit), before a re-render would give saveContent's closure the new value.
-  const contentRef = useRef(submodule.content_markdown)
-
-  function updateContent(value: string) {
-    contentRef.current = value
-    setContent(value)
-  }
+  // Saved a second after typing stops, and on blur, before navigating, and when the window closes.
+  const draft = useAutosave({
+    value: submodule.content_markdown,
+    save: async (text) => {
+      await updateSubmodule(id, { content_markdown: text })
+      void refetch()
+    },
+  })
+  const saveContent = draft.flush
   const [sourceMode, setSourceMode] = useState(false)
 
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -188,14 +189,6 @@ function SubmoduleView({
     return attachment
   }
 
-  async function saveContent() {
-    const latest = contentRef.current
-    if (latest !== submodule.content_markdown) {
-      await updateSubmodule(id, { content_markdown: latest })
-      refetch()
-    }
-  }
-
   async function openSummarize() {
     // Flush unsaved note edits first so the summary (and its source hash) reflects them.
     await saveContent()
@@ -228,9 +221,8 @@ function SubmoduleView({
   async function handleNavigateWikilink(title: string) {
     try {
       const target = await resolveWikilink(title, submodule.module_id)
-      // Cmd/Ctrl+click navigates straight from a click handler inside the editor, not via a DOM
-      // blur — so the usual onBlur={saveContent} on MarkdownEditor never fires, and this route
-      // swap would otherwise unmount the page (and any unsaved edits) before they're persisted.
+      // Cmd/Ctrl+click navigates from a click handler inside the editor, with no blur: save first, so
+      // the new page loads after the edits are in (unmounting would save them too, but not before).
       await saveContent()
       navigate(`/modules/${target.module_id}/submodules/${target.id}`)
     } catch {
@@ -244,8 +236,8 @@ function SubmoduleView({
       <SubmoduleSummary submodule={submodule} aiEnabled={appSettings?.ai_enabled} onRegenerate={openSummarize} />
       <MarkdownEditor
         ref={editorRef}
-        value={content}
-        onChange={updateContent}
+        value={draft.text}
+        onChange={draft.onChange}
         onBlur={saveContent}
         onCommit={saveContent}
         attachments={submodule.attachments}

@@ -72,6 +72,8 @@ fn launch(app: &AppHandle) -> Result<u16, String> {
     .arg("--frontend-dist")
     .arg(resources.join("frontend"))
     .arg("--exit-with-stdin")
+    // Written into backups, so a pre-upgrade backup says which update it came before.
+    .env("APP_VERSION", app.package_info().version.to_string())
     .current_dir(&data_dir)
     .stdin(Stdio::piped())
     .stdout(log.try_clone().map_err(|e| e.to_string())?)

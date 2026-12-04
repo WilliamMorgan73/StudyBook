@@ -3,7 +3,7 @@
 Layout of a backup zip:
 
 - `manifest.json`: `format`, `format_version`, `alembic_revision` (the schema the rows were written in),
-  `created_at` (UTC), per-table row `counts`.
+  `created_at` (UTC), per-table row `counts`, and `app_version` (the desktop app's version) when known.
 - `tables/<table>.json`: a list of row objects per table in `Base.metadata`, link tables included.
 - `uploads/<path>`: the whole upload folder, at paths relative to it. `attachments.file_path` is stored
   relative to the upload folder too, and rebuilt against the restoring install's folder.
@@ -28,6 +28,7 @@ from sqlalchemy import Table, inspect, select
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
+from app.core.config import settings
 from app.core.database import Base
 from app.models.year import DEFAULT_YEAR_NAME
 from app.services.row_codec import RowDecodeError, decode_row, encode_row
@@ -129,8 +130,37 @@ def write_backup(db: Session, out_path: Path, *, upload_dir: Path, revision: str
             "created_at": datetime.now(UTC).isoformat(),
             "counts": counts,
         }
+        if settings.app_version:
+            manifest["app_version"] = settings.app_version
         zf.writestr("manifest.json", json.dumps(manifest, indent=2))
     return manifest
+
+
+PARTIAL_SUFFIX = ".partial"
+
+
+def write_backup_atomically(
+    db: Session, out_path: Path, *, upload_dir: Path, revision: str | None = None
+) -> dict[str, Any]:
+    """`write_backup` under a `.partial` name, renamed to `out_path` once complete, so a backup cut short
+    (the app closed or crashed mid-write) never looks like a real one."""
+    partial = out_path.with_name(out_path.name + PARTIAL_SUFFIX)
+    try:
+        manifest = write_backup(db, partial, upload_dir=upload_dir, revision=revision)
+        partial.replace(out_path)
+    finally:
+        partial.unlink(missing_ok=True)
+    return manifest
+
+
+def read_manifest(path: Path) -> dict[str, Any] | None:
+    """A backup zip's manifest, or None when it can't be read."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            manifest = json.loads(zf.read("manifest.json"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return None
+    return manifest if isinstance(manifest, dict) else None
 
 
 def _relative_upload_path(file_path: str, upload_root: Path) -> str:

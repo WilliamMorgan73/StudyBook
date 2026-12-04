@@ -2527,6 +2527,8 @@ export interface components {
         };
         /** SavedBackup */
         SavedBackup: {
+            /** App Version */
+            app_version: string | null;
             /**
              * Created At
              * Format: date-time
