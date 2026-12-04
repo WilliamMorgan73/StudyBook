@@ -5,9 +5,11 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 import { setUpWindowFrame } from './lib/desktop'
+import { setUpErrorLog } from './lib/errorLog'
 import { queryClient } from './lib/queries'
 import { setUpSaveOnExit } from './lib/saveOnExit'
 
+setUpErrorLog()
 setUpWindowFrame()
 setUpSaveOnExit()
 

@@ -1,5 +1,7 @@
 import createClient from 'openapi-fetch'
 
+import { recordError } from '@/lib/errorLog'
+
 import type { components, paths } from './api.gen'
 
 /** A backend schema by name, from the generated `api.gen.ts` (`pnpm gen:api`). */
@@ -190,14 +192,32 @@ const api = createClient<paths>({
  * network failure rejects with fetch's own `TypeError` (see `lib/ai.ts`).
  */
 async function unwrap<T>(pending: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
-  const { data, error, response } = await pending
+  let result: Awaited<typeof pending>
+  try {
+    result = await pending
+  } catch (networkError) {
+    recordError(`Network error: ${networkError instanceof Error ? networkError.message : String(networkError)}`)
+    throw networkError
+  }
+  const { data, error, response } = result
   if (!response.ok) {
     const body = (typeof error === 'object' ? error : null) as { detail?: unknown; kind?: unknown } | null
     const detail = typeof body?.detail === 'string' ? body.detail : null
     const kind = typeof body?.kind === 'string' ? body.kind : null
-    throw new ApiError(detail ?? `${response.status} ${response.statusText}`, response.status, kind)
+    const message = detail ?? `${response.status} ${response.statusText}`
+    // Server failures go to "Report a problem" (path only: a query can hold search text).
+    if (response.status >= 500) recordError(`${response.status} from ${pathOf(response.url)}: ${message}`)
+    throw new ApiError(message, response.status, kind)
   }
   return data as T
+}
+
+function pathOf(url: string): string {
+  try {
+    return new URL(url).pathname
+  } catch {
+    return 'the server'
+  }
 }
 
 /** For multipart routes: sends the body's fields (files included) as `FormData`. */

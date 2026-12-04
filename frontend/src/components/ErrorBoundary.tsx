@@ -1,8 +1,11 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { AlertTriangle, Home, RotateCcw } from 'lucide-react'
+import { Component, useState, type ErrorInfo, type ReactNode } from 'react'
+import { AlertTriangle, Bug, Check, Copy, Home, RotateCcw } from 'lucide-react'
 
 import { DesktopTitleBar } from '@/components/WindowControls'
 import { ErrorState } from '@/components/ErrorState'
+import { Button } from '@/components/ui/button'
+import { recordError } from '@/lib/errorLog'
+import { openReportProblem, problemDetails } from '@/lib/reportProblem'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -27,6 +30,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     this.setState({ info })
+    recordError(`Crashed: ${error.name}: ${error.message}`)
     console.error('Uncaught error caught by ErrorBoundary:', error, info)
   }
 
@@ -77,10 +81,32 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               details={details}
             />
           </div>
+          <ReportButtons details={details} />
         </div>
       )
     }
 
     return this.props.children
   }
+}
+
+/** Under the crash screen: hand the details to a bug report (#182). */
+function ReportButtons({ details }: { details: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex justify-center gap-2 pb-6">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          void navigator.clipboard.writeText(`${problemDetails()}\n\n${details}`).then(() => setCopied(true))
+        }}
+      >
+        {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy details'}
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => void openReportProblem()}>
+        <Bug /> Report this problem
+      </Button>
+    </div>
+  )
 }

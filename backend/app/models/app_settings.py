@@ -50,3 +50,5 @@ class AppSettings(Base):
     auto_backup_enabled: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
     auto_backup_interval_days: Mapped[int] = mapped_column(default=1, server_default="1")
     auto_backup_keep: Mapped[int] = mapped_column(default=7, server_default="7")
+    # The desktop app checks GitHub for a newer release at launch and daily (#117); off stops it checking.
+    check_for_updates: Mapped[bool] = mapped_column(default=True, server_default=sa_true())

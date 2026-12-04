@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.1.0"
+version = "0.9.0"
 description = "A Tauri App"
 authors = ["you"]
 license = ""
@@ -25,6 +25,8 @@ tauri = { version = "2.11.3", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+# In-app updates from the GitHub releases' latest.json (src/update.rs).
+tauri-plugin-updater = "2"
 base64 = "0.22"
 
 # The Now playing widget (src/media.rs): MPRIS over D-Bus on Linux, the system media controls on Windows.

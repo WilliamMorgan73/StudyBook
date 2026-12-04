@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { AboutSettings } from '@/components/AboutSettings'
 import { AISettingsPanel } from '@/components/AISettingsPanel'
 import { BackupSettings } from '@/components/BackupSettings'
 import { CalendarFeedsSettings } from '@/components/CalendarFeedsSettings'
@@ -240,6 +241,7 @@ export function AppSettingsDialog({
                 </Button>
               </div>
             )}
+            {category === 'general' && <AboutSettings settings={settings} />}
 
             {category === 'keybinds' && (
               <div className="divide-y">

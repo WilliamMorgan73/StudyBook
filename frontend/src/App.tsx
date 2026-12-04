@@ -10,6 +10,7 @@ import { SubmodulePage } from '@/pages/SubmodulePage'
 import { CommandPalette } from '@/components/CommandPalette'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Toaster } from '@/components/ui/sonner'
+import { UpdateBanner } from '@/components/UpdateBanner'
 import { useAppSettings } from '@/lib/queries'
 import { useApplyTheme } from '@/lib/theme'
 
@@ -51,6 +52,8 @@ function App() {
         <Toaster position="bottom-center" />
         {/* Outside the keyed page too, so Ctrl+K works from any page and survives navigating. */}
         <CommandPalette />
+        {/* Not during first-run setup: the new install is the newest anyway, and setup has enough to say. */}
+        {!needsSetup && <UpdateBanner checkAutomatically={settings.data?.check_for_updates ?? true} />}
       </MotionConfig>
     </ErrorBoundary>
   )

@@ -1,5 +1,6 @@
 mod backend;
 mod media;
+mod update;
 
 use serde::Serialize;
 use tauri::webview::DownloadEvent;
@@ -28,7 +29,15 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .manage(backend::Backend::default())
     .manage(media::Media::default())
-    .invoke_handler(tauri::generate_handler![media::media_now_playing, media::media_control])
+    .manage(update::PendingUpdate::default())
+    // Settings → General's update check and the update banner (src/update.rs).
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .invoke_handler(tauri::generate_handler![
+      media::media_now_playing,
+      media::media_control,
+      update::update_check,
+      update::update_install
+    ])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

@@ -47,6 +47,7 @@ class AppSettingsRead(ApiModel):
     auto_backup_enabled: bool = True
     auto_backup_interval_days: int = 1
     auto_backup_keep: int = 7
+    check_for_updates: bool = True
     # Derived from `ai_model`.
     ai_provider: AIProvider = "anthropic"
     # A key for that provider is saved in the settings row.
@@ -93,6 +94,7 @@ class AppSettingsUpdate(ApiModel):
     auto_backup_enabled: bool | None = None
     auto_backup_interval_days: int | None = Field(default=None, ge=1, le=30)
     auto_backup_keep: int | None = Field(default=None, ge=1, le=100)
+    check_for_updates: bool | None = None
 
     @field_validator("anthropic_api_key", "gemini_api_key")
     @classmethod

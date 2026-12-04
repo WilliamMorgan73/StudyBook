@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { recentErrors } from '@/lib/errorLog'
 
 import { ErrorBoundary } from './ErrorBoundary'
 
@@ -43,5 +45,25 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('button', { name: /Go to Overview/i })).not.toBeNull()
 
     consoleError.mockRestore()
+  })
+
+  it('logs the crash and copies the details for a bug report', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const writeText = vi.fn(async (_text: string) => {})
+    Object.assign(navigator, { clipboard: { writeText } })
+
+    render(
+      <ErrorBoundary>
+        <BrokenComponent />
+      </ErrorBoundary>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Copy details/ }))
+
+    expect(recentErrors().at(-1)?.message).toBe('Crashed: Error: Test crash')
+    expect(await screen.findByRole('button', { name: /Copied/ })).not.toBeNull()
+    const copied = writeText.mock.calls[0][0]
+    expect(copied).toMatch(/^StudyBook .+\nOS: /)
+    expect(copied).toContain('Error: Test crash')
+    expect(screen.getByRole('button', { name: /Report this problem/ })).not.toBeNull()
   })
 })
