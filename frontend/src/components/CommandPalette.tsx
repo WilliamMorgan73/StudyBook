@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
-import { BookOpen, ClipboardList, FileText, GraduationCap, House, Layers, Plus, Settings } from 'lucide-react'
+import { BookOpen, Bug, ClipboardList, FileText, GraduationCap, House, Layers, Plus, Settings } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { AddModuleDialog } from '@/components/AddModuleDialog'
@@ -25,6 +25,7 @@ import {
   type OpenSettingsState,
 } from '@/lib/commandPalette'
 import { fetchModules } from '@/lib/queries'
+import { openReportProblem } from '@/lib/reportProblem'
 
 /** Wait this long after the last keystroke before searching. */
 const DEBOUNCE_MS = 120
@@ -137,6 +138,15 @@ export function CommandPalette() {
         } else {
           go('/', { openSettings: true })
         }
+      },
+    },
+    {
+      id: 'report-problem',
+      label: 'Report a problem',
+      icon: <Bug />,
+      run: () => {
+        handleOpenChange(false)
+        void openReportProblem()
       },
     },
   ]

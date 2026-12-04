@@ -1287,6 +1287,11 @@ export interface components {
              * @default 7
              */
             auto_backup_keep: number;
+            /**
+             * Check For Updates
+             * @default true
+             */
+            check_for_updates: boolean;
             /** Current Year Id */
             current_year_id: number | null;
             /** Dashboard Layout */
@@ -1374,6 +1379,8 @@ export interface components {
             auto_backup_interval_days?: number | null;
             /** Auto Backup Keep */
             auto_backup_keep?: number | null;
+            /** Check For Updates */
+            check_for_updates?: boolean | null;
             /** Current Year Id */
             current_year_id?: number | null;
             /** Dashboard Layout */

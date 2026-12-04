@@ -209,3 +209,11 @@ def test_settings_accept_and_validate_auto_backup_fields(client):
 
     assert client.patch("/settings", json={"auto_backup_keep": 0}).status_code == 422
     assert client.patch("/settings", json={"auto_backup_enabled": None}).json()["auto_backup_enabled"] is True
+
+
+def test_update_checks_are_on_by_default_and_can_be_turned_off(client, db):
+    get_or_create_settings(db)
+    assert client.get("/settings").json()["check_for_updates"] is True
+
+    assert client.patch("/settings", json={"check_for_updates": False}).json()["check_for_updates"] is False
+    assert client.patch("/settings", json={"check_for_updates": None}).json()["check_for_updates"] is False

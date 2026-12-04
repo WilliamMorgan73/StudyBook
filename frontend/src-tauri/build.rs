@@ -11,7 +11,12 @@ fn main() {
   // them. Every app command must be listed: once a manifest exists, unlisted ones are blocked everywhere.
   tauri_build::try_build(
     tauri_build::Attributes::new()
-      .app_manifest(tauri_build::AppManifest::new().commands(&["media_now_playing", "media_control"])),
+      .app_manifest(tauri_build::AppManifest::new().commands(&[
+        "media_now_playing",
+        "media_control",
+        "update_check",
+        "update_install",
+      ])),
   )
   .expect("failed to run tauri-build")
 }

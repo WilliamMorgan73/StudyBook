@@ -34,7 +34,7 @@ Get the latest version from the **[Releases page](https://github.com/WilliamMorg
 | **Linux** (any distro) | `StudyBook_x.y.z_amd64.AppImage` | Make it executable (`chmod +x`) and run it |
 | **Windows 10/11** | `StudyBook_x.y.z_x64-setup.exe` | Run it. The app isn't code-signed yet, so Windows may warn that it's unrecognised: choose **More info → Run anyway** |
 
-> **v0.1.0 is a pre-release.** The Linux builds have been tested on a real machine; the Windows installer builds but hasn't been run on Windows yet. Problems are welcome as [issues](https://github.com/WilliamMorgan73/StudyBook/issues).
+Once installed, StudyBook keeps itself up to date: when a new version is out it offers **Restart to update** (turn this off in Settings → General). On Linux, updating a `.deb` install asks for your password. Found a problem? Use **Report a problem** in Settings → General, or open an [issue](https://github.com/WilliamMorgan73/StudyBook/issues).
 
 The first launch walks you through setup: theme, your modules, page layouts, an optional AI key and your calendars. Your data lives in your user folder (`~/.local/share/com.willmorgan.studybook` on Linux, `%APPDATA%\com.willmorgan.studybook` on Windows); Settings → Data shows exactly where.
 

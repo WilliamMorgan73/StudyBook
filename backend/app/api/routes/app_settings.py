@@ -27,6 +27,7 @@ def update_settings(payload: AppSettingsUpdate, db: Session = Depends(get_db)) -
         "auto_backup_enabled",
         "auto_backup_interval_days",
         "auto_backup_keep",
+        "check_for_updates",
     )
     for field in not_nullable:  # not nullable: null means "leave it"
         if changes.get(field, "") is None:
