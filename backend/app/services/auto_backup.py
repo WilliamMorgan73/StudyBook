@@ -19,13 +19,12 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.crud.app_settings import get_or_create_settings
-from app.services.backup import write_backup
+from app.services.backup import PARTIAL_SUFFIX, write_backup_atomically
 
 logger = logging.getLogger(__name__)
 
 CHECK_INTERVAL_SECONDS = 60 * 60
 AUTO_PREFIX = "auto-"
-_PARTIAL_SUFFIX = ".partial"
 
 # One backup or restore at a time: a restore swaps the upload folder a backup may be reading.
 backup_lock = threading.Lock()
@@ -62,19 +61,14 @@ def backup_if_due(db: Session, *, backup_dir: Path, upload_dir: Path, now: datet
         if not row.auto_backup_enabled:
             return None
         backup_dir.mkdir(parents=True, exist_ok=True)
-        for partial in backup_dir.glob(f"{AUTO_PREFIX}*{_PARTIAL_SUFFIX}"):
+        for partial in backup_dir.glob(f"{AUTO_PREFIX}*{PARTIAL_SUFFIX}"):
             partial.unlink(missing_ok=True)
         existing = automatic_backups(backup_dir)
         if existing and now - file_time(existing[-1]) < timedelta(days=row.auto_backup_interval_days):
             return None
         with backup_lock:
             out = backup_dir / f"{AUTO_PREFIX}{now.astimezone().strftime('%Y%m%d-%H%M%S')}.zip"
-            partial = out.with_name(out.name + _PARTIAL_SUFFIX)
-            try:
-                write_backup(db, partial, upload_dir=upload_dir)
-                partial.replace(out)
-            finally:
-                partial.unlink(missing_ok=True)
+            write_backup_atomically(db, out, upload_dir=upload_dir)
         for old in automatic_backups(backup_dir)[: -row.auto_backup_keep]:
             old.unlink(missing_ok=True)
     except Exception as exc:

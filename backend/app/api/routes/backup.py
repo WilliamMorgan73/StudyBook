@@ -15,7 +15,14 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.base import ApiModel
 from app.services import auto_backup
-from app.services.backup import BackupError, read_backup, restore_backup, write_backup
+from app.services.backup import (
+    BackupError,
+    read_backup,
+    read_manifest,
+    restore_backup,
+    write_backup,
+    write_backup_atomically,
+)
 
 router = APIRouter(prefix="/backup", tags=["backup"])
 
@@ -46,6 +53,8 @@ class SavedBackup(ApiModel):
     created_at: datetime
     """When the file was written (UTC, naive, like the other server timestamps)."""
     size_bytes: int
+    app_version: str | None = None
+    """For a pre-upgrade backup: the app version that was being installed, when known."""
 
 
 class AutoBackupError(ApiModel):
@@ -115,6 +124,7 @@ def saved_backups() -> SavedBackups:
                 kind=_kind(path.name),
                 created_at=_naive_utc(auto_backup.file_time(path)),
                 size_bytes=path.stat().st_size,
+                app_version=_pre_upgrade_version(path),
             )
             for path in files
         ],
@@ -148,6 +158,13 @@ def _kind(name: str) -> SavedBackupKind:
     return "other"
 
 
+def _pre_upgrade_version(path: Path) -> str | None:
+    if _kind(path.name) != "pre-upgrade":
+        return None
+    version = (read_manifest(path) or {}).get("app_version")
+    return version if isinstance(version, str) else None
+
+
 def _naive_utc(moment: datetime) -> datetime:
     return moment.astimezone(UTC).replace(tzinfo=None, microsecond=0)
 
@@ -156,7 +173,7 @@ def _write_pre_restore_backup(db: Session) -> Path:
     folder = Path(settings.backup_dir)
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / f"pre-restore-{datetime.now(UTC).astimezone().strftime('%Y%m%d-%H%M%S-%f')}.zip"
-    write_backup(db, out, upload_dir=Path(settings.upload_dir))
+    write_backup_atomically(db, out, upload_dir=Path(settings.upload_dir))
     for old in sorted(folder.glob("pre-restore-*.zip"))[:-KEEP_PRE_RESTORE_BACKUPS]:
         old.unlink(missing_ok=True)
     return out.resolve()

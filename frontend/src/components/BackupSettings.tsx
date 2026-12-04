@@ -247,7 +247,7 @@ type RestoreState =
 
 function sourceName(source: RestoreSource): string {
   if (source.kind === 'file') return source.file.name
-  return `${savedBackupLabel(source.backup.kind)}, ${formatBackupDate(`${source.backup.created_at}Z`)}`
+  return `${savedBackupLabel(source.backup)}, ${formatBackupDate(`${source.backup.created_at}Z`)}`
 }
 
 /**
@@ -323,7 +323,7 @@ export function RestoreBackup({
                     <div className="min-w-0 flex-1">
                       <p className="truncate">{formatBackupDate(`${backup.created_at}Z`)}</p>
                       <p className="truncate text-xs text-muted-foreground" title={backup.name}>
-                        {savedBackupLabel(backup.kind)} · {formatBytes(backup.size_bytes)}
+                        {savedBackupLabel(backup)} · {formatBytes(backup.size_bytes)}
                       </p>
                     </div>
                     <Button

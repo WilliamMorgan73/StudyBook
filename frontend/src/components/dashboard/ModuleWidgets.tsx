@@ -634,6 +634,7 @@ export function ModuleNotepadWidget() {
   const { module, refetch } = useModuleData()
   return (
     <NotepadArea
+      key={module.id}
       value={module.notes ?? ''}
       onSave={async (notes) => {
         await updateModule(module.id, { notes })

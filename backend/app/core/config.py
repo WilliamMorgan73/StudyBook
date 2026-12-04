@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     # Same for Gemini (env var GEMINI_API_KEY).
     gemini_api_key: str | None = None
+    # The desktop app's version (env var APP_VERSION, set by `src-tauri/src/backend.rs`); None in development.
+    # Written into backups' manifests so a pre-upgrade backup can say which update it came before.
+    app_version: str | None = None
 
     @model_validator(mode="after")
     def _paths_inside_data_dir(self) -> "Settings":

@@ -6,8 +6,10 @@ import './index.css'
 import App from './App.tsx'
 import { setUpWindowFrame } from './lib/desktop'
 import { queryClient } from './lib/queries'
+import { setUpSaveOnExit } from './lib/saveOnExit'
 
 setUpWindowFrame()
+setUpSaveOnExit()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

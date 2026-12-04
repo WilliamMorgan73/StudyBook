@@ -35,16 +35,17 @@ function renderWidget(type: AssignmentWidgetId, assignment: Assignment, notes = 
 }
 
 describe('Brief', () => {
-  it('saves the description on blur, and clears it when emptied', () => {
+  it('saves the description as typed on blur, and clears it when emptied', async () => {
     renderWidget('brief', { ...coursework, description: 'Old brief' })
     const box = screen.getByPlaceholderText(/Paste the brief/)
     fireEvent.change(box, { target: { value: '  Compare BFS and Dijkstra.  ' } })
     fireEvent.blur(box)
-    expect(updateAssignment).toHaveBeenCalledWith(coursework.id, { description: 'Compare BFS and Dijkstra.' })
+    expect(updateAssignment).toHaveBeenCalledWith(coursework.id, { description: '  Compare BFS and Dijkstra.  ' })
 
     fireEvent.change(box, { target: { value: '   ' } })
     fireEvent.blur(box)
-    expect(updateAssignment).toHaveBeenLastCalledWith(coursework.id, { description: null })
+    // After the first save settles: saves run one at a time.
+    await vi.waitFor(() => expect(updateAssignment).toHaveBeenLastCalledWith(coursework.id, { description: null }))
   })
 })
 

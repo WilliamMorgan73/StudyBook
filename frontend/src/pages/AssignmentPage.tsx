@@ -34,6 +34,7 @@ import { assignmentBoard } from '@/lib/assignmentLayout'
 import { MODULE_COLOR_SWATCHES } from '@/lib/colors'
 import { examEndsAt } from '@/lib/exam'
 import { queryKeys, useApiQuery, useAppSettings } from '@/lib/queries'
+import { useAutosave } from '@/lib/useAutosave'
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -148,15 +149,15 @@ function AssignmentView({
   const [sourceMode, setSourceMode] = useState(false)
   const editorRef = useRef<MarkdownEditorHandle>(null)
 
-  const [notes, setNotes] = useState(assignment.notes_markdown)
-  // Mirrors `notes` for saveNotes: the editor can ask for a save straight after an edit
-  // (onCommit), before a re-render would give saveNotes's closure the new value.
-  const notesRef = useRef(assignment.notes_markdown)
-
-  function updateNotes(value: string) {
-    notesRef.current = value
-    setNotes(value)
-  }
+  // Saved a second after typing stops, and on blur, before navigating, and when the window closes.
+  const draft = useAutosave({
+    value: assignment.notes_markdown,
+    save: async (text) => {
+      await updateAssignment(id, { notes_markdown: text })
+      void refetch()
+    },
+  })
+  const saveNotes = draft.flush
 
   const board = useMemo(() => assignmentBoard(assignment.kind), [assignment.kind])
   const editor = useLayoutEditor(
@@ -175,14 +176,6 @@ function AssignmentView({
   const overdue =
     assignment.status !== 'graded' && assignment.due_at !== null && new Date(assignment.due_at) < new Date()
   const isExam = assignment.kind === 'exam'
-
-  async function saveNotes() {
-    const latest = notesRef.current
-    if (latest !== assignment.notes_markdown) {
-      await updateAssignment(id, { notes_markdown: latest })
-      refetch()
-    }
-  }
 
   // Resolves once the refetched Assignment lists the new Attachment, so an embed of it renders
   // straight away instead of as "missing".
@@ -211,8 +204,8 @@ function AssignmentView({
     refetchModule,
     openSettings: () => setSettingsOpen(true),
     notes: {
-      value: notes,
-      onChange: updateNotes,
+      value: draft.text,
+      onChange: draft.onChange,
       save: saveNotes,
       upload: uploadToNotes,
       navigateWikilink: handleNavigateWikilink,

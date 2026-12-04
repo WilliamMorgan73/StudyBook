@@ -1,4 +1,4 @@
-import type { SavedBackupKind } from '@/lib/api'
+import type { SavedBackup, SavedBackupKind } from '@/lib/api'
 
 /** When a backup was made, in the student's locale. */
 export function formatBackupDate(iso: string): string {
@@ -30,9 +30,10 @@ const SAVED_BACKUP_LABELS: Record<SavedBackupKind, string> = {
   other: 'Backup',
 }
 
-/** What a saved backup is, for the list in Settings → Data. */
-export function savedBackupLabel(kind: SavedBackupKind): string {
-  return SAVED_BACKUP_LABELS[kind]
+/** What a saved backup is, for the list in Settings → Data: "Before updating to 1.0.0". */
+export function savedBackupLabel(backup: Pick<SavedBackup, 'kind' | 'app_version'>): string {
+  if (backup.kind === 'pre-upgrade' && backup.app_version) return `Before updating to ${backup.app_version}`
+  return SAVED_BACKUP_LABELS[backup.kind]
 }
 
 /** "820 KB", "12.4 MB". */

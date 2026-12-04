@@ -20,6 +20,7 @@ from app.crud.app_settings import get_or_create_settings
 from app.main import app
 from app.models import Module
 from app.services import auto_backup
+from app.services import backup as backup_service
 from app.services.auto_backup import backup_if_due
 
 NOW = datetime(2026, 10, 14, 9, 0, tzinfo=UTC)
@@ -116,18 +117,18 @@ def test_prunes_only_automatic_backups_to_the_newest_n(db, folders):
 
 
 def test_a_failure_is_kept_and_cleared_by_the_next_success(db, folders, monkeypatch):
-    real_write = auto_backup.write_backup
+    real_write = backup_service.write_backup
 
     def broken(db, out_path, **kwargs):
         out_path.write_bytes(b"half a zip")
         raise OSError("No space left on device")
 
-    monkeypatch.setattr(auto_backup, "write_backup", broken)
+    monkeypatch.setattr(backup_service, "write_backup", broken)
     assert run(db, folders) is None
     assert auto_backup.last_error.message == "No space left on device"
     assert not list(folders[1].iterdir())  # no partial left behind
 
-    monkeypatch.setattr(auto_backup, "write_backup", real_write)
+    monkeypatch.setattr(backup_service, "write_backup", real_write)
     assert run(db, folders) is not None
     assert auto_backup.last_error is None
 
@@ -151,6 +152,27 @@ def test_saved_lists_backups_newest_first_with_status(client, db, folders, monke
     assert [(b["name"], b["kind"]) for b in body["backups"]] == [(out.name, "automatic"), ("pre-upgrade-abc.zip", "pre-upgrade")]
     assert body["last_automatic_at"] == body["backups"][0]["created_at"]
     assert body["last_error"] == {"at": "2026-10-14T09:00:00", "message": "Disk full"}
+
+
+def test_saved_names_the_version_a_pre_upgrade_backup_came_before(client, db, folders, monkeypatch):
+    backups = folders[1]
+    backups.mkdir()
+    monkeypatch.setattr(settings, "app_version", "1.0.0")
+    backup_service.write_backup(db, backups / "pre-upgrade-new.zip", upload_dir=folders[0])
+    monkeypatch.setattr(settings, "app_version", None)
+    backup_service.write_backup(db, backups / "pre-upgrade-dev.zip", upload_dir=folders[0])
+    fake_backup(backups, "pre-upgrade-broken.zip", NOW)
+    monkeypatch.setattr(settings, "app_version", "1.0.0")
+    backup_service.write_backup(db, backups / "auto-20261014-090000.zip", upload_dir=folders[0])
+
+    body = client.get("/backup/saved").json()
+
+    assert {b["name"]: b["app_version"] for b in body["backups"]} == {
+        "pre-upgrade-new.zip": "1.0.0",
+        "pre-upgrade-dev.zip": None,
+        "pre-upgrade-broken.zip": None,
+        "auto-20261014-090000.zip": None,
+    }
 
 
 def test_saved_is_empty_before_the_folder_exists(client):

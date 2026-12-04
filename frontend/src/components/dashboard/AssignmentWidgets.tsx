@@ -300,11 +300,13 @@ export function BriefWidget() {
   const sample = useSampleData()
   return (
     <NotepadArea
+      key={assignment.id}
       value={assignment.description ?? ''}
       placeholder="Paste the brief, or the question you’re answering…"
       onSave={async (content) => {
         if (sample) return
-        await updateAssignment(assignment.id, { description: content.trim() || null })
+        // Saved as typed, not trimmed: an autosave mid-sentence would otherwise eat the trailing space.
+        await updateAssignment(assignment.id, { description: content.trim() ? content : null })
         await refetch()
       }}
     />
